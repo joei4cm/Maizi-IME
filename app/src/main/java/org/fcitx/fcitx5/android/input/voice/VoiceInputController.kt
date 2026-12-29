@@ -23,6 +23,8 @@ import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
 import org.fcitx.fcitx5.android.data.voice.VoiceContextCorrect
 import org.fcitx.fcitx5.android.data.voice.VoiceModelManager
 import org.fcitx.fcitx5.android.data.voice.VoiceRecognizer
+import org.fcitx.fcitx5.android.data.voice.VoiceStreamText
+import org.fcitx.fcitx5.android.data.voice.VoiceStreamingRecognizer
 import timber.log.Timber
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -31,8 +33,8 @@ import kotlin.math.sqrt
  * 本地语音输入会话控制：
  * 录音（16kHz 单声道 PCM）→ silero-vad 静音断句 → 当前选中的离线 ASR 整段识别。
  *
- * **SenseVoice 流式上屏**：说话过程中周期性重识别整段 PCM，预览文本可以改写前面的字。
- * 结束时再整段识别一次，用后文纠正前面的结果。**Qwen3** 单次解码很慢，只在会话结束识别一次。
+ * **流式打字机**：音频边录边送进流式识别，预览跟着说话往前走；后面的音频可以改写还没说完的尾巴。
+ * 若另外下载了 SenseVoice / Qwen，结束时再用它整段校正一次。
  * 会话结束（手动停止 / 静音自动结束）才通过 [onSessionEnd] 交最终文本一次性上屏，空串表示放弃。
  * 上屏前用 [contextBefore] 去掉和前文重复的开头。
  *
@@ -120,9 +122,20 @@ class VoiceInputController(
     @Volatile
     private var streamInFlight = false
 
+    /** 本会话是否走流式识别。 */
+    private var liveStreaming = false
+
+    /** 端点已经确认的前文。 */
+    private var streamStable = ""
+
+    private val streamQueue = ArrayDeque<FloatArray>()
+
     /** 会话结束 60s 无新会话就释放识别器（约 300MB 内存），避免常驻拖累整机流畅度。 */
     private val releaseRecognizerRunnable = Runnable {
-        scope.launch { VoiceRecognizer.release() }
+        scope.launch {
+            VoiceRecognizer.release()
+            VoiceStreamingRecognizer.release()
+        }
     }
 
     private var recorder: AudioRecord? = null
@@ -135,8 +148,8 @@ class VoiceInputController(
      * 后台预加载识别模型（1~3 秒），避免第一次识别卡顿。模型未下载时为空操作。
      */
     fun preload() {
-        if (!VoiceModelManager.isReady()) return
-        scope.launch { VoiceRecognizer.load() }
+        if (!VoiceModelManager.isStreamingReady()) return
+        scope.launch { VoiceStreamingRecognizer.load() }
     }
 
     /**
@@ -145,7 +158,7 @@ class VoiceInputController(
     @Synchronized
     fun start() {
         if (state != State.Idle) return
-        if (!VoiceModelManager.isReady()) {
+        if (!VoiceModelManager.isStreamingReady()) {
             onError("voice model not ready")
             return
         }
@@ -195,13 +208,16 @@ class VoiceInputController(
         sessionPcmLen = 0
         lastStreamPcmLen = 0
         streamInFlight = false
+        streamStable = ""
+        synchronized(streamQueue) { streamQueue.clear() }
+        liveStreaming = false
         sessionContext = runCatching { contextBefore() }.getOrDefault("")
         sessionId += 1
         prerollLen = 0
         mainHandler.removeCallbacks(releaseRecognizerRunnable)
-        // 预热识别器：与录音并行，用户说完第一句时通常已就绪
-        preload()
         captureJob = scope.launch(Dispatchers.IO) {
+            liveStreaming = VoiceStreamingRecognizer.begin()
+            if (!liveStreaming) Timber.w("streaming recognizer failed to start")
             captureLoop(rec, sourceIdx, localVad)
         }
         setState(State.Recording)
@@ -234,12 +250,29 @@ class VoiceInputController(
             vad = null
             recorder?.let { releaseRecorder(it) }
             recorder = null
-            val pending = synchronized(pendingRecognitions) { pendingRecognitions.toList() }
-            pending.forEach { it.join() }
-            synchronized(pendingRecognitions) { pendingRecognitions.clear() }
+            // 流式 worker 可能在 join 期间又排出下一块，收尾前等到队列和任务都空。
+            while (true) {
+                val pending = synchronized(pendingRecognitions) { pendingRecognitions.toList() }
+                pending.forEach { it.join() }
+                synchronized(pendingRecognitions) { pendingRecognitions.removeAll(pending.toSet()) }
+                val busy = streamInFlight || synchronized(streamQueue) { streamQueue.isNotEmpty() }
+                if (!busy) break
+            }
             val asrKind = AppPrefs.getInstance().voice.voiceAsrKind.getValue()
-            // 结束时整段重识别：后文可以改掉句中流式预览里的错字。
-            val needSessionRecognize = sessionPcmLen >= MIN_FORCE_RECOGNIZE_SAMPLES
+            if (liveStreaming) {
+                val tail = VoiceStreamingRecognizer.finish()
+                val streamed = VoiceStreamText.join(streamStable, tail)
+                if (streamed.isNotEmpty()) {
+                    sessionText = VoiceContextCorrect.apply(sessionContext, streamed)
+                    val preview = sessionText
+                    mainHandler.post { onPartialText(preview) }
+                }
+                liveStreaming = false
+            }
+            // 选了 SenseVoice / Qwen 且模型已在，结束时整段再识别一次，用更完整的上下文改错。
+            val needSessionRecognize = sessionPcmLen >= MIN_FORCE_RECOGNIZE_SAMPLES &&
+                asrKind != VoiceAsrKind.Streaming &&
+                VoiceModelManager.isReady(asrKind)
             if (needSessionRecognize) {
                 Timber.i(
                     "session-recognize kind=%s pcm len=%d peak=%.4f",
@@ -312,7 +345,10 @@ class VoiceInputController(
         sessionText = ""
         // 识别器释放放到后台：若此刻有识别任务正持有它的锁，主线程等锁会卡顿
         mainHandler.removeCallbacks(releaseRecognizerRunnable)
-        scope.launch { VoiceRecognizer.release() }
+        scope.launch {
+            VoiceRecognizer.release()
+            VoiceStreamingRecognizer.release()
+        }
         mainHandler.post { onSessionEnd("") }
         setState(State.Idle)
     }
@@ -395,7 +431,8 @@ class VoiceInputController(
                 }
                 appendSessionPcm(chunkFloats, n)
                 appendPreroll(chunkFloats, n)
-                maybeStreamPartial()
+                if (liveStreaming) enqueueStreamChunk(chunkFloats.copyOf(n))
+                else maybeStreamPartial()
                 localVad.acceptWaveform(
                     if (n == chunkFloats.size) chunkFloats else chunkFloats.copyOf(n)
                 )
@@ -434,9 +471,61 @@ class VoiceInputController(
 
     private fun pcmLen(): Int = synchronized(pcmLock) { sessionPcmLen }
 
+    private fun enqueueStreamChunk(samples: FloatArray) {
+        synchronized(streamQueue) { streamQueue.addLast(samples) }
+        kickStreamWorker()
+    }
+
+    private fun kickStreamWorker() {
+        synchronized(streamQueue) {
+            if (streamInFlight) return
+            streamInFlight = true
+        }
+        val sid = sessionId
+        val job = scope.launch(recognizeDispatcher) {
+            try {
+                drainStreamQueue(sid)
+            } finally {
+                val more: Boolean
+                synchronized(streamQueue) {
+                    streamInFlight = false
+                    more = streamQueue.isNotEmpty()
+                }
+                if (more && sid == sessionId) kickStreamWorker()
+            }
+        }
+        synchronized(pendingRecognitions) { pendingRecognitions.add(job) }
+    }
+
+    private fun drainStreamQueue(sid: Int = sessionId) {
+        while (true) {
+            val chunk = synchronized(streamQueue) {
+                if (streamQueue.isEmpty()) null else streamQueue.removeFirst()
+            } ?: break
+            if (chunk.isEmpty()) continue
+            if (sid != sessionId) break
+            val partial = VoiceStreamingRecognizer.accept(chunk)
+            if (VoiceStreamingRecognizer.atEndpoint()) {
+                streamStable = VoiceStreamText.commitPartial(streamStable, partial)
+                VoiceStreamingRecognizer.reset()
+                publishStreamPreview(sid, streamStable)
+            } else {
+                publishStreamPreview(sid, VoiceStreamText.join(streamStable, partial))
+            }
+        }
+    }
+
+    private fun publishStreamPreview(sid: Int, text: String) {
+        val corrected = VoiceContextCorrect.apply(sessionContext, text)
+        if (corrected.isEmpty()) return
+        sessionText = corrected
+        mainHandler.post {
+            if (sid == sessionId) onPartialText(corrected)
+        }
+    }
+
     /**
-     * SenseVoice：说话中每约 0.8s 重识别当前整段 PCM，预览可以改写前面的字。
-     * 上一轮还没回来就跳过，避免识别队列越积越长。
+     * 流式模型没起来时的退路：SenseVoice 周期性重识别整段 PCM。
      */
     private fun maybeStreamPartial() {
         if (!recording) return
