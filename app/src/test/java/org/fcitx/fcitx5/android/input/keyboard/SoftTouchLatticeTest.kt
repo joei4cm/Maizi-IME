@@ -55,6 +55,52 @@ class SoftTouchLatticeTest {
     }
 
     @Test
+    fun reachableTailStillOffersTheNeighborSpelling() {
+        SoftTouchLattice.note(SoftTouchLattice.Stroke('h'))
+        SoftTouchLattice.note(SoftTouchLattice.Stroke('a'))
+        SoftTouchLattice.note(SoftTouchLattice.Stroke('o', 'i', 3f))
+        val alts = SoftTouchLattice.alternateSpellings("hao")
+        assertEquals(1, alts.size)
+        assertEquals("hai", alts[0].spelling)
+        assertEquals(3f, alts[0].cost, 0f)
+    }
+
+    @Test
+    fun nearTieAlternateSlipsInAfterTheFirstWord() {
+        val primary = listOf(
+            org.fcitx.fcitx5.android.core.CandidateWord("1", "好", ""),
+            org.fcitx.fcitx5.android.core.CandidateWord("2", "号", ""),
+        )
+        val alternate = listOf(
+            org.fcitx.fcitx5.android.core.CandidateWord("1", "还", ""),
+        )
+        val merged = SoftTouchRank.merge("hao", primary, listOf(0.2f to alternate), listOf("hai"))
+        assertEquals(listOf("好", "还", "号"), merged.map { it.word.text })
+        assertEquals("hai", merged[1].spelling)
+    }
+
+    @Test
+    fun fartherAlternateStaysBehindTheTypedSpelling() {
+        val primary = listOf(
+            org.fcitx.fcitx5.android.core.CandidateWord("1", "好", ""),
+            org.fcitx.fcitx5.android.core.CandidateWord("2", "号", ""),
+        )
+        val alternate = listOf(
+            org.fcitx.fcitx5.android.core.CandidateWord("1", "还", ""),
+        )
+        val merged = SoftTouchRank.merge("hao", primary, listOf(8f to alternate), listOf("hai"))
+        assertEquals(listOf("好", "号", "还"), merged.map { it.word.text })
+    }
+
+    @Test
+    fun neighborSpellingThatIsNotPinyinIsDropped() {
+        SoftTouchLattice.note(SoftTouchLattice.Stroke('h'))
+        SoftTouchLattice.note(SoftTouchLattice.Stroke('a'))
+        SoftTouchLattice.note(SoftTouchLattice.Stroke('o', 'p', 2f))
+        assertTrue(SoftTouchLattice.alternateSpellings("hao").isEmpty())
+    }
+
+    @Test
     fun confidentOffsetMovesTowardTheTapAndStaysClamped() {
         repeat(12) {
             SoftTouchOffset.observe('g', 30f, 20f, keyWidth = 80f, keyHeight = 100f)

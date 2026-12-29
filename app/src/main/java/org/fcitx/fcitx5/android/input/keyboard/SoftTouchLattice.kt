@@ -60,6 +60,31 @@ object SoftTouchLattice {
         for (s in strokes) append(s.primary)
     }
 
+    data class Alternate(val spelling: String, val cost: Float)
+
+    /**
+     * Other reachable spellings of a tail that is already pinyin. One letter differs, and that
+     * letter was the runner-up of an off-center tap. Cheapest geometry cost first, at most two.
+     */
+    @Synchronized
+    fun alternateSpellings(tail: String): List<Alternate> {
+        val clean = tail.lowercase()
+        if (clean.isEmpty() || text() != clean || !SoftPinyinPrefix.isReachableTail(clean)) {
+            return emptyList()
+        }
+        val found = ArrayList<Alternate>(2)
+        for (i in strokes.indices) {
+            val alt = strokes[i].alternate ?: continue
+            val chars = CharArray(strokes.size) { strokes[it].primary }
+            chars[i] = alt
+            val spelling = String(chars)
+            if (spelling != clean && SoftPinyinPrefix.isReachableTail(spelling)) {
+                found.add(Alternate(spelling, strokes[i].alternateCost))
+            }
+        }
+        return found.sortedBy { it.cost }.take(2)
+    }
+
     /**
      * Corrected tail, or null when [tail] is already reachable, the lattice does not match
      * [tail], or no alternate spelling is reachable.

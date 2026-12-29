@@ -27,6 +27,8 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import org.fcitx.fcitx5.android.input.keyboard.SoftPinyinPrefix
 import org.fcitx.fcitx5.android.input.keyboard.SoftTouchLattice
+import org.fcitx.fcitx5.android.input.keyboard.SoftTouchMerge
+import org.fcitx.fcitx5.android.input.keyboard.SoftTouchRank
 import org.fcitx.fcitx5.android.input.swipe.FlyTextAction
 import org.fcitx.fcitx5.android.input.swipe.FlyTextDownAction
 import org.fcitx.fcitx5.android.input.swipe.FlyTextPaging
@@ -311,6 +313,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private fun handleFcitxEvent(event: FcitxEvent<*>) {
+        if (touchProbeActive && event.hidesDuringTouchProbe()) {
+            return
+        }
         when (event) {
             is FcitxEvent.CommitStringEvent -> {
                 commitText(event.data.text, event.data.cursor)
@@ -431,6 +436,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     return
                 }
                 if (event.data.candidates.isNotEmpty()) voicePredictionsShowing = false
+                if (keepMergedTouchCandidates()) return
                 lastCandidateListData = event.data
                 maybeCorrectTouchLattice(event.data.candidates)
                 // Candidate set changed → re-evaluate fly-text arming. On this device's default
@@ -444,6 +450,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     return
                 }
                 if (event.data.candidates.isNotEmpty()) voicePredictionsShowing = false
+                if (keepMergedTouchCandidates()) return
                 lastPagedCandidateData = event.data
                 maybeCorrectTouchLattice(event.data.candidates)
                 // Candidate set changed (appeared / cleared / repaged) → re-evaluate the fly-text
@@ -462,7 +469,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 if (!prefs.candidates.showPreedit.getValue()) {
                     updateComposingText(event.data.preedit)
                 }
-                maybeCorrectTouchLattice(lastCandidateListData.candidates)
+                // Merge only from a candidate event. The panel can arrive first with the previous
+                // merged list still stored, and probing that list would mix the wrong spellings.
+                maybeCorrectTouchLattice(lastCandidateListData.candidates, allowMerge = false)
             }
             else -> {}
         }
@@ -471,11 +480,26 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     /** Preedit of the in-flight lattice rewrite; candidate events for it must not rewrite again. */
     private var touchRewriteTarget: String? = null
 
+    @Volatile
+    var touchProbeActive = false
+        private set
+
+    @Volatile
+    var touchLatticeShowing = false
+        private set
+
+    private var touchMergedTail: String? = null
+    private var touchMergeToken = 0
+    private var pendingLatticePick: String? = null
+
     /**
      * iOS-style lattice: a boundary tap keeps its runner-up letter. If the typed tail cannot
      * be pinyin and the engine has no Chinese candidate, retype the cheapest reachable spelling.
      */
-    private fun maybeCorrectTouchLattice(candidates: Array<org.fcitx.fcitx5.android.core.CandidateWord>) {
+    private fun maybeCorrectTouchLattice(
+        candidates: Array<org.fcitx.fcitx5.android.core.CandidateWord>,
+        allowMerge: Boolean = true,
+    ) {
         val rewriting = touchRewriteTarget
         if (rewriting != null) {
             val shown = SoftPinyinPrefix.extractTail(fcitx.runImmediately { inputPanelCached.preedit.toString() })
@@ -488,7 +512,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         val preedit = fcitx.runImmediately { inputPanelCached.preedit.toString() }
         val tail = SoftPinyinPrefix.currentPrefix()
         if (tail.isEmpty() || preedit.lowercase() != tail) return
-        if (candidates.any { word -> word.text.any { it.code > 127 } }) return
+        if (candidates.any { word -> word.text.any { it.code > 127 } }) {
+            if (allowMerge) maybeMergeTouchLattice(tail, candidates)
+            return
+        }
         val fixed = SoftTouchLattice.correction(tail) ?: return
         touchRewriteTarget = fixed
         SoftTouchLattice.hold = true
@@ -501,6 +528,165 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 sendKey(c)
                 SoftPinyinPrefix.noteLetter(c)
             }
+        }
+    }
+
+    /**
+     * Engine candidate events must not replace the merged list. The merged arrays themselves
+     * are presented locally and must still reach the bar.
+     */
+    fun hidesEngineCandidates(candidates: Array<org.fcitx.fcitx5.android.core.CandidateWord>): Boolean {
+        if (!touchLatticeShowing) return false
+        if (candidates === SoftTouchMerge.words) return false
+        return SoftPinyinPrefix.currentPrefix() == touchMergedTail
+    }
+
+    /** Merged candidates stay up while the typed tail is unchanged. A new tail drops the merge. */
+    private fun keepMergedTouchCandidates(): Boolean {
+        if (!touchLatticeShowing) return false
+        if (SoftPinyinPrefix.currentPrefix() == touchMergedTail) return true
+        clearTouchLatticeMerge()
+        return false
+    }
+
+    private fun clearTouchLatticeMerge() {
+        touchLatticeShowing = false
+        touchMergedTail = null
+        SoftTouchMerge.clear()
+    }
+
+    /**
+     * Both the typed tail and a neighbor spelling are pinyin. Probe the cheaper neighbor
+     * spellings, then show one list ranked by geometry cost plus engine order.
+     */
+    private fun maybeMergeTouchLattice(
+        tail: String,
+        primary: Array<org.fcitx.fcitx5.android.core.CandidateWord>,
+    ) {
+        if (touchProbeActive) return
+        if (touchLatticeShowing && touchMergedTail == tail) return
+        val alts = SoftTouchLattice.alternateSpellings(tail)
+        if (alts.isEmpty()) {
+            if (touchLatticeShowing) clearTouchLatticeMerge()
+            return
+        }
+        val token = ++touchMergeToken
+        touchProbeActive = true
+        SoftTouchMerge.probing = true
+        SoftTouchLattice.hold = true
+        val primaryWords = primary.toList()
+        postFcitxJob {
+            val groups = ArrayList<Pair<Float, List<org.fcitx.fcitx5.android.core.CandidateWord>>>(alts.size)
+            val spellings = ArrayList<String>(alts.size)
+            try {
+                for (alt in alts) {
+                    reset()
+                    for (c in alt.spelling) sendKey(c)
+                    groups.add(alt.cost to getCandidates(0, 16).toList())
+                    spellings.add(alt.spelling)
+                }
+            } finally {
+                val restore = SoftTouchLattice.text().ifEmpty { tail }
+                reset()
+                for (c in restore) sendKey(c)
+            }
+            val merged = SoftTouchRank.merge(tail, primaryWords, groups, spellings)
+            withContext(Dispatchers.Main) {
+                if (token != touchMergeToken) return@withContext
+                val pending = pendingLatticePick
+                pendingLatticePick = null
+                val publish = pending == null &&
+                    SoftPinyinPrefix.currentPrefix() == tail &&
+                    merged.any { it.spelling != tail }
+                if (publish) {
+                    SoftTouchMerge.publish(tail, merged)
+                    touchLatticeShowing = true
+                    touchMergedTail = tail
+                    val words = SoftTouchMerge.words
+                    val list = FcitxEvent.CandidateListEvent.Data(words.size, words)
+                    val paged = FcitxEvent.PagedCandidateEvent.Data(
+                        words, 0, FcitxEvent.PagedCandidateEvent.LayoutHint.Horizontal, false, false,
+                    )
+                    lastCandidateListData = list
+                    lastPagedCandidateData = paged
+                    inputView?.presentLocalCandidates(list)
+                    candidatesView?.presentLocalCandidates(paged)
+                    refreshFlyTextState()
+                }
+                // Publish before dropping the probe flag so a restore event cannot start a second probe.
+                touchProbeActive = false
+                SoftTouchMerge.probing = false
+                SoftTouchLattice.hold = false
+                if (pending != null) {
+                    clearTouchLatticeMerge()
+                    postFcitxJob { applyLatticePick(pending, tail, tail) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Pick a word from the merged list. [pendingLatticePick] waits until the hidden probe
+     * has put the typed spelling back, so a tap during the probe still lands on that word.
+     */
+    fun selectDisplayedCandidate(text: String): Boolean {
+        if (text.isEmpty()) return false
+        if (voicePredictionsShowing) {
+            commitVoicePrediction(text)
+            return true
+        }
+        if (touchProbeActive) {
+            pendingLatticePick = text
+            return true
+        }
+        if (!touchLatticeShowing) return false
+        val primary = touchMergedTail ?: return false
+        val spelling = SoftTouchMerge.spellingOf(text) ?: primary
+        clearTouchLatticeMerge()
+        postFcitxJob { applyLatticePick(text, primary, spelling) }
+        return true
+    }
+
+    /**
+     * Same pick as [selectDisplayedCandidate], but finished before the caller continues.
+     * Space uses this so the following reset cannot clear the spelling first.
+     */
+    suspend fun awaitDisplayedPick(api: FcitxAPI, text: String): Boolean {
+        if (text.isEmpty()) return false
+        if (voicePredictionsShowing) {
+            withContext(Dispatchers.Main) { commitVoicePrediction(text) }
+            return true
+        }
+        if (touchProbeActive) {
+            pendingLatticePick = text
+            return true
+        }
+        if (!touchLatticeShowing) return false
+        val primary = touchMergedTail ?: return false
+        val spelling = SoftTouchMerge.spellingOf(text) ?: primary
+        clearTouchLatticeMerge()
+        api.applyLatticePick(text, primary, spelling)
+        return true
+    }
+
+    private suspend fun FcitxAPI.applyLatticePick(text: String, primary: String, spelling: String) {
+        if (spelling != primary) {
+            SoftTouchLattice.hold = true
+            reset()
+            SoftPinyinPrefix.noteResetTail()
+            for (c in spelling) {
+                sendKey(c)
+                SoftPinyinPrefix.noteLetter(c)
+            }
+            SoftTouchLattice.replaceWith(spelling)
+            SoftTouchLattice.hold = false
+        }
+        val index = getCandidates(0, 64).indexOfFirst { it.text == text }
+        if (index >= 0 && select(index)) return
+        reset()
+        withContext(Dispatchers.Main) {
+            finishComposing()
+            commitText(text)
         }
     }
 
@@ -770,7 +956,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 if (selectPos < 0) return false
                 playHardwareSound(InputFeedbacks.SoundEffect.Standard)
                 if (inputView?.flySelectSelectionIndex(selectPos) != true) {
-                    postFcitxJob { select(selectPos) }
+                    val word = lastCandidateListData.candidates.getOrNull(selectPos)
+                    if (word == null || !selectDisplayedCandidate(word.text)) {
+                        postFcitxJob { select(selectPos) }
+                    }
                 }
             }
             FlyTextAction.CommitLatinOrDismiss -> return flyTextHandleDown()

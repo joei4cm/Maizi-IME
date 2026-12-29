@@ -50,6 +50,9 @@ abstract class BaseInputView(
     private fun setupFcitxEventHandler() {
         eventHandlerJob = service.lifecycleScope.launch {
             fcitx.runImmediately { eventFlow }.collect {
+                if (service.touchProbeActive && it.hidesDuringTouchProbe()) {
+                    return@collect
+                }
                 handleFcitxEvent(it)
             }
         }
@@ -121,7 +124,12 @@ abstract class BaseInputView(
         candidateActionMenu?.dismiss()
         candidateActionMenu = null
         service.lifecycleScope.launch {
-            val actions = fcitx.runOnReady { getCandidateActions(idx) }
+            // Merged neighbor candidates do not share the engine index of the typed spelling.
+            val actions = if (service.touchLatticeShowing) {
+                emptyArray<org.fcitx.fcitx5.android.core.CandidateAction>()
+            } else {
+                fcitx.runOnReady { getCandidateActions(idx) }
+            }
             InputFeedbacks.hapticFeedback(view, longPress = true)
             candidateActionMenu = PopupMenu(themedContext, view).apply {
                 menu.add(buildSpannedString {

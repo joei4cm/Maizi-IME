@@ -92,8 +92,10 @@ class CommonKeyActionListener :
             horizontalCandidate.prepareSelectFeedbackForLocalNumber(number)
         }
         setCandidatePagingMode(horizontalCandidate.currentCandidatePagingMode())
+        val shown = horizontalCandidate.candidateForLocalNumber(number)
+        if (shown != null && service.awaitDisplayedPick(this, shown.text)) return true
         if (select(index)) return true
-        val candidate = horizontalCandidate.candidateForLocalNumber(number) ?: return false
+        val candidate = shown ?: return false
         service.finishComposing()
         service.commitText(candidate.text)
         return true
@@ -147,7 +149,10 @@ class CommonKeyActionListener :
                         LatinCandidate.hidesInIme(inputMethodEntryCached.uniqueName) &&
                         LatinCandidate.isEnglishWord(raw.text)
                     // 栏上没有中文词时，不要把藏起来的英文候选用空格选上屏。
-                    if (!hiddenEnglish) select(0)
+                    if (!hiddenEnglish) {
+                        val first = raw?.text
+                        if (first == null || !service.awaitDisplayedPick(this, first)) select(0)
+                    }
                 }
             }
         } else {
