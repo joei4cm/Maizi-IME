@@ -1,1 +1,1 @@
-Fcitx5 (RIME Plugin)
+Maizi IME (RIME Plugin)

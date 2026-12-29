@@ -1,1 +1,1 @@
-Fcitx5 (Hangul Plugin)
+Maizi IME (Hangul Plugin)

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_release">麦子输入法</string>
-    <string name="app_name_debug">麦子输入法 (Debug)</string>
+    <string name="app_name_release">Maizi IME</string>
+    <string name="app_name_debug">Maizi IME (Debug)</string>
     <string name="save">Speichern</string>
     <string name="input_methods">Eingabemethoden</string>
     <string name="add_input_method">Eingabemethode hinzufügen</string>
