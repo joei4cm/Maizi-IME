@@ -478,14 +478,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private fun maybeCorrectTouchLattice(candidates: Array<org.fcitx.fcitx5.android.core.CandidateWord>) {
         val rewriting = touchRewriteTarget
         if (rewriting != null) {
-            val shown = SoftPinyinPrefix.extractTail(fcitx.inputPanelCached.preedit.toString())
+            val shown = SoftPinyinPrefix.extractTail(fcitx.runImmediately { inputPanelCached.preedit.toString() })
             if (shown == rewriting) {
                 touchRewriteTarget = null
                 SoftTouchLattice.hold = false
             }
             return
         }
-        val preedit = fcitx.inputPanelCached.preedit.toString()
+        val preedit = fcitx.runImmediately { inputPanelCached.preedit.toString() }
         val tail = SoftPinyinPrefix.currentPrefix()
         if (tail.isEmpty() || preedit.lowercase() != tail) return
         if (candidates.any { word -> word.text.any { it.code > 127 } }) return
