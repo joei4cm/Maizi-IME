@@ -38,12 +38,6 @@ object KeyHitResolver {
     const val SWITCH_MARGIN_FRACTION = 0.12f
 
     /**
-     * Thumb taps land below the keycap center (the pad, not the tip, touches the glass), so
-     * every touch is nudged up by this fraction of the key height before scoring — the same
-     * idea as AOSP LatinIME / Gboard touch-position correction. Without it the lower neighbor
-     * (e.g. B instead of G/H) is hit more often than the upper one.
-     */
-    /**
      * Default vertical touch correction (fraction of key height). Thumbs land below the
      * keycap center; AOSP LatinIME is often ~0.10–0.15. Prefer [touchYBiasFraction] per row.
      */
@@ -56,17 +50,49 @@ object KeyHitResolver {
     ): Float = touchY - keyHeight * biasFraction
 
     /**
-     * Stronger upward bias on home / ZXCV rows where thumbs sag most; milder on the top
-     * letter row so QWERTY doesn't steal from ASDF.
+     * Stronger downward sweet-spot on home / ZXCV rows where thumbs sag most; milder on the
+     * top letter row. The last row (space / enter / comma) stays at the geometric center so
+     * an upward letter correction cannot steal taps that landed on the space bar.
      */
     fun touchYBiasFraction(rowIndex: Int, rowCount: Int): Float {
         if (rowCount <= 0) return TOUCH_Y_BIAS_FRACTION
-        return when (rowIndex.coerceIn(0, rowCount - 1)) {
+        val row = rowIndex.coerceIn(0, rowCount - 1)
+        if (row == rowCount - 1) return 0f
+        return when (row) {
             0 -> 0.08f
             1 -> 0.11f
             2 -> 0.15f
             else -> 0.10f
         }
+    }
+
+    /**
+     * AOSP-style sweet spot: letter keys expect the contact patch below the glyph, so the
+     * scoring center sits [touchYBiasFraction] of the key height below the geometric center.
+     * Compare the raw touch to this point instead of shifting every row by one global offset.
+     */
+    fun sweetSpotY(
+        centerY: Float,
+        keyHeight: Float,
+        rowIndex: Int,
+        rowCount: Int,
+    ): Float = centerY + keyHeight * touchYBiasFraction(rowIndex, rowCount)
+
+    /**
+     * Once a tap is clearly inside the bottom modifier row, keep it there. The thin strip
+     * at the top of that row still competes with ZXCV so a sagging B/N tap can stay a letter.
+     */
+    const val BOTTOM_ROW_KEEP_FRACTION = 0.22f
+
+    fun bottomRowAllowsLetterSteal(
+        touchY: Float,
+        rowHeight: Float,
+        rowCount: Int,
+        rawRow: Int,
+    ): Boolean {
+        if (rowCount <= 1 || rawRow != rowCount - 1 || rowHeight <= 0f) return true
+        val rowTop = rawRow * rowHeight
+        return touchY < rowTop + rowHeight * BOTTOM_ROW_KEEP_FRACTION
     }
 
     /** How far into the next row (fraction of row height) before a slide leaves the current row. */

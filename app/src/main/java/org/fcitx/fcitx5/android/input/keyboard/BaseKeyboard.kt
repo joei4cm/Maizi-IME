@@ -380,6 +380,17 @@ abstract class BaseKeyboard(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        refreshWindowBounds()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // Candidate-bar / chip-strip height changes move this view without resizing it.
+        refreshWindowBounds()
+    }
+
+    private fun refreshWindowBounds() {
+        if (width <= 0 || height <= 0) return
         val (x, y) = intArrayOf(0, 0).also { getLocationInWindow(it) }
         bounds.set(x, y, x + width, y + height)
     }
@@ -394,43 +405,55 @@ abstract class BaseKeyboard(
      * prior (iOS-style dynamic hit map): near-boundary misses lean toward allowed continuations.
      */
     private fun findTargetChild(x: Float, y: Float): View? {
+        refreshWindowBounds()
         if (keyRows.isEmpty() || bounds.height() <= 0) return null
         val rowHeight = bounds.height().toFloat() / keyRows.size
-        // Probe row with a mid bias, then rescore with that row's thumb sag.
-        val probeRow = KeyHitResolver.rowIndex(
-            KeyHitResolver.compensateY(y, rowHeight, 0.10f),
-            bounds.height(),
-            keyRows.size,
-            null,
-        )
-        val yBias = KeyHitResolver.touchYBiasFraction(probeRow, keyRows.size)
+        // Pull the row band up on letter / T9 rows so a sagging tap still sees the intended
+        // row. Space-row bias is 0, so a tap on space is not lifted into ZXCV.
+        val geometricRow = KeyHitResolver.rowIndex(y, bounds.height(), keyRows.size, null)
+        val yBias = KeyHitResolver.touchYBiasFraction(geometricRow, keyRows.size)
         val rawRow = KeyHitResolver.rowIndex(
             KeyHitResolver.compensateY(y, rowHeight, yBias),
             bounds.height(),
             keyRows.size,
             null,
         )
+        val allowLetterSteal = KeyHitResolver.bottomRowAllowsLetterSteal(
+            y, rowHeight, keyRows.size, rawRow,
+        )
         val keys = ArrayList<KeyView>(32)
         val letterish = ArrayList<Boolean>(32)
+        val keyRowsOf = ArrayList<Int>(32)
         for ((rowIndex, row) in keyRows.withIndex()) {
             if (kotlin.math.abs(rowIndex - rawRow) > 1) continue
             val rowKeys = row.children.filterIsInstance<KeyView>()
+                .onEach { it.updateBounds() }
                 .filter { it.bounds.width() > 0 }
                 .toList()
             if (rowKeys.isEmpty()) continue
             val letterRow = rowKeys.size >= 8
             // Non-letter rows (space/mod) only compete when they are the raw row.
             if (!letterRow && rowIndex != rawRow) continue
+            // Deep taps on the space row stay on space / comma / enter.
+            if (letterRow && rowIndex != rawRow && !allowLetterSteal) continue
             for (k in rowKeys) {
                 keys.add(k)
                 letterish.add(letterRow)
+                keyRowsOf.add(rowIndex)
             }
         }
         if (keys.isEmpty()) return null
         val touchX = x + bounds.left
-        val touchY = KeyHitResolver.compensateY(y + bounds.top, rowHeight, yBias)
+        val touchY = y + bounds.top
         val centersX = FloatArray(keys.size) { keys[it].bounds.exactCenterX() }
-        val centersY = FloatArray(keys.size) { keys[it].bounds.exactCenterY() }
+        val centersY = FloatArray(keys.size) {
+            KeyHitResolver.sweetSpotY(
+                keys[it].bounds.exactCenterY(),
+                rowHeight,
+                keyRowsOf[it],
+                keyRows.size,
+            )
+        }
         val widths = FloatArray(keys.size) { keys[it].bounds.width().toFloat() }
         val minW = widths.minOrNull() ?: return null
         val forgive = BooleanArray(keys.size) {

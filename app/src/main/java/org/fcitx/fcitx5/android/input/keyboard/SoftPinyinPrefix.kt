@@ -92,6 +92,25 @@ object SoftPinyinPrefix {
         tail = extractTail(preedit)
     }
 
+    /**
+     * Apply the just-typed letter immediately so the next hit test can use the syllable
+     * prior before fcitx preedit catches up (fast continuous pinyin).
+     */
+    fun noteLetter(letter: Char) {
+        if (!active || !fullPinyinIme) return
+        val c = letter.lowercaseChar()
+        if (c in 'a'..'z') tail += c
+    }
+
+    fun noteBackspace() {
+        if (!active || !fullPinyinIme) return
+        if (tail.isNotEmpty()) tail = tail.dropLast(1)
+    }
+
+    fun noteResetTail() {
+        tail = ""
+    }
+
     fun clear() {
         tail = ""
     }
