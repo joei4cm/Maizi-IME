@@ -23,7 +23,7 @@ import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
 
 /**
- * Gboard 风格空闲顶栏：整行均分图标（状态区 / 表情 / 剪贴板 / 设置 / 主题 / 语音 / 收起）。
+ * 空闲顶栏：功能 / 表情 / 剪贴板 / 光标 / 语音 / 收起。
  * 打字出候选时由 [org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent] 切到 Candidate 行替换本条。
  */
 class SoftToolbarUi(override val ctx: Context, private val theme: Theme) : Ui {
@@ -38,8 +38,9 @@ class SoftToolbarUi(override val ctx: Context, private val theme: Theme) : Ui {
         root.addView(it, FlexboxLayout.LayoutParams(size, size))
     }
 
-    val statusButton = toolButton(R.drawable.ic_baseline_view_module_24).apply {
-        contentDescription = ctx.getString(R.string.status_area)
+    /** 最左侧功能入口：设置、主题、状态区。 */
+    val functionsButton = toolButton(R.drawable.ic_baseline_more_horiz_24).apply {
+        contentDescription = ctx.getString(R.string.toolbar_functions)
     }
 
     val emojiButton = toolButton(R.drawable.ic_baseline_tag_faces_24).apply {
@@ -50,12 +51,8 @@ class SoftToolbarUi(override val ctx: Context, private val theme: Theme) : Ui {
         contentDescription = ctx.getString(R.string.clipboard)
     }
 
-    val settingsButton = toolButton(R.drawable.ic_baseline_settings_24).apply {
-        contentDescription = ctx.getString(R.string.virtual_keyboard_settings)
-    }
-
-    val themeButton = toolButton(R.drawable.ic_baseline_palette_24).apply {
-        contentDescription = ctx.getString(R.string.theme)
+    val cursorButton = toolButton(R.drawable.ic_cursor_move).apply {
+        contentDescription = ctx.getString(R.string.text_editing)
     }
 
     val voiceInputButton = ToolButton(ctx, R.drawable.ic_baseline_mic_24, theme).apply {
