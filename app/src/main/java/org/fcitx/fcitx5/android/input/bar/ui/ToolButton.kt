@@ -69,4 +69,19 @@ class ToolButton(context: Context) : CustomGestureView(context) {
             borderlessRippleDrawable(color, dp(20))
         }
     }
+
+    override fun performClick(): Boolean {
+        if (!disableAnimation) {
+            image.animate().cancel()
+            image.scaleX = 0.78f
+            image.scaleY = 0.78f
+            image.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(220)
+                .setInterpolator(android.view.animation.OvershootInterpolator(2.2f))
+                .start()
+        }
+        return super.performClick()
+    }
 }

@@ -525,18 +525,18 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
     }
 
-    private val softToolbarSettingsClick = View.OnClickListener { anchor ->
+    private val softToolbarFunctionsClick = View.OnClickListener { anchor ->
         PopupMenu(context, anchor).apply {
-            menu.add(0, 1, 0, R.string.keyboard_height_drag_hint)
-            menu.add(0, 2, 0, R.string.virtual_keyboard)
-            menu.add(0, 3, 0, R.string.expand_toolbar)
+            menu.add(0, 1, 0, R.string.open_input_method_settings)
+            menu.add(0, 2, 0, R.string.theme)
+            menu.add(0, 3, 0, R.string.status_area)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    1 -> context.toast(R.string.keyboard_height_drag_toast)
-                    2 -> AppUtil.launchMainToKeyboard(context)
+                    1 -> AppUtil.launchMain(context)
+                    2 -> AppUtil.launchMainToThemeList(context)
                     3 -> {
-                        isToolbarManuallyToggled = !expandToolbarByDefault
-                        evalIdleUiState(fromUser = true)
+                        windowManager.setKeyboardWindowVisible(true)
+                        windowManager.attachWindow(StatusAreaWindow())
                     }
                 }
                 true
@@ -568,10 +568,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 }
             }
             softToolbar.apply {
-                statusButton.setOnClickListener {
-                    windowManager.setKeyboardWindowVisible(true)
-                    windowManager.attachWindow(StatusAreaWindow())
-                }
+                functionsButton.setOnClickListener(softToolbarFunctionsClick)
                 emojiButton.setOnClickListener {
                     windowManager.setKeyboardWindowVisible(true)
                     windowManager.attachWindow(PickerWindow.Key.Emoji)
@@ -580,9 +577,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     windowManager.setKeyboardWindowVisible(true)
                     windowManager.attachWindow(ClipboardWindow())
                 }
-                settingsButton.setOnClickListener(softToolbarSettingsClick)
-                themeButton.setOnClickListener {
-                    AppUtil.launchMainToThemeList(context)
+                cursorButton.setOnClickListener {
+                    windowManager.setKeyboardWindowVisible(true)
+                    windowManager.attachWindow(TextEditingWindow())
                 }
                 // 「开始」与「结束」必须挂在**两个**宿主上，因为录音时可见的子 View 会换人：
                 //  - voiceInputButton 是 ToolButton(CustomGestureView)，其 onTouchEvent 无条件

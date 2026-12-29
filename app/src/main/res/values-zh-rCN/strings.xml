@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_release">大脚输入法</string>
-    <string name="app_name_debug">大脚输入法 (调试)</string>
+    <string name="app_name_release">麦子输入法</string>
+    <string name="app_name_debug">麦子输入法 (调试)</string>
     <string name="app_display_name">App 显示名称</string>
     <string name="app_display_name_summary">更改桌面图标下方的名称。</string>
     <string name="app_display_name_unlocked_toast">已解锁：可在「设置 → App 显示名称」中修改输入法名称。</string>
-    <string name="app_name_alias_tapfeet">TapFeet</string>
-    <string name="app_name_alias_happy">快乐大脚输入法</string>
+    <string name="app_name_alias_tapfeet">麦子</string>
+    <string name="app_name_alias_happy">快乐麦子输入法</string>
     <string name="app_name_alias_im">输入法</string>
     <string name="app_name_alias_bb">黑莓输入法</string>
     <string name="app_name_alias_zilong">子龍输入法</string>
@@ -368,6 +368,7 @@
     <string name="reload_config">重载配置</string>
     <string name="input_method_options">输入法设置</string>
     <string name="theme">主题</string>
+    <string name="toolbar_functions">功能</string>
     <string name="key_ripple_effect">启用按键水波纹特效</string>
     <string name="key_border">启用按键边框</string>
     <string name="brightness">亮度</string>
@@ -424,7 +425,7 @@
     <string name="v_mode_summary">输入 v 再跟数字或 + - * /，出日期、数字大小写和简单计算。</string>
     <string name="contacts_dictionary">通讯录词库</string>
     <string name="contacts_dictionary_summary">把联系人姓名加成拼音词。需要通讯录权限。</string>
-    <string name="contacts_dictionary_permission">大脚要用通讯录里的姓名做成拼音词，数据只留在本机。</string>
+    <string name="contacts_dictionary_permission">麦子要用通讯录里的姓名做成拼音词，数据只留在本机。</string>
     <string name="candidate_font_bold">候选词加粗</string>
     <string name="candidate_letter_spacing">候选词字距</string>
     <string name="candidate_font_status">当前候选字体</string>
@@ -725,9 +726,9 @@
     <string name="update_check_failed">检查更新失败</string>
     <string name="network_unavailable">网络不可用</string>
     <string name="grant_install_permission">请允许本应用安装更新包以完成更新</string>
-    <string name="install_permission_denied">未授予安装权限。请为「大脚输入法」开启“安装未知应用”，然后重新点击下载更新。</string>
+    <string name="install_permission_denied">未授予安装权限。请为「麦子输入法」开启“安装未知应用”，然后重新点击下载更新。</string>
     <string name="open_settings">去设置</string>
-    <string name="about_app">关于大脚输入法</string>
+    <string name="about_app">关于麦子输入法</string>
     <string name="changelog">变更记录</string>
     <string name="update_source_url">更新源地址（高级）</string>
     <string name="update_source_url_default">默认（GitHub Releases）</string>

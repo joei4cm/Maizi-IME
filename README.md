@@ -1,10 +1,10 @@
 
-<img width="280" height="280" alt="快乐的大脚" src="https://github.com/user-attachments/assets/0af62fcc-6b11-4ec5-ae36-88fee7eb495b" />
+<img width="280" height="280" alt="麦子" src="docs/maizi-icon.png" />
 
-# TapFeet IME · 大脚输入法
+# 麦子输入法
 
+> 麦子输入法从 [大脚输入法（TapFeet）](https://github.com/izilooong/TapFeet) 分出来继续做。大脚输入法基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，**一套 APK 同时支持实体全键盘手机和普通全触摸安卓手机**。   
 
-> 本项目基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，**一套 APK 同时支持实体全键盘手机和普通全触摸安卓手机**。   
 > 原项目将 [Fcitx5](https://github.com/fcitx/fcitx5) 输入法框架及各类引擎移植到 Android 平台，本仓库在此基础上针对实体键盘做了深度优化，并提供屏幕全键盘 / 九键（中英）。
 > 
 > 诞生于 Q25（BlackBerry Classic Q20 复刻机）的适配需求，现已支持 **Unihertz Titan 2 / Titan 2 Elite**、**BlackBerry KEY 系列**，以及任意全触摸 Android 手机。实体键盘机首次安装会按机型自动套用对应键盘预设。 
@@ -245,7 +245,7 @@ Android SDK 平台、Build-Tools、NDK 和 CMake 请通过 Android Studio 的 SD
 
 ## 📄 隐私策略
 
-大脚输入法不要求联网权限，也不收集任何个人信息。
+麦子输入法不要求联网权限，也不收集任何个人信息。
 
 ---
 
