@@ -189,6 +189,7 @@ class CandidatesView(
             }
             is FcitxEvent.PagedCandidateEvent -> {
                 if (service.voicePredictionsShowing && it.data.candidates.isEmpty()) return
+                if (service.hidesEngineCandidates(it.data.candidates)) return
                 applyPaged(it.data)
                 translationChips.setSource(paged.candidates.firstOrNull()?.text)
                 updateUi()
@@ -450,8 +451,7 @@ class CandidatesView(
         val engineIndex = engineIndexAt(position)
         CandidateFrequency.record(candidate.text)
         armPickEffect(position)
-        if (service.voicePredictionsShowing) {
-            service.commitVoicePrediction(candidate.text)
+        if (service.selectDisplayedCandidate(candidate.text)) {
             return true
         }
         fcitx.launchOnReady { it.select(engineIndex) }

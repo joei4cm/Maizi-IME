@@ -119,6 +119,8 @@ class HorizontalCandidateComponent :
             }
             break
         }
+        val picked = pageCandidates.getOrNull(selectionIndex)
+        if (picked != null && service.selectDisplayedCandidate(picked.text)) return
         fcitx.launchOnReady { it.select(selectionIndex) }
     }
 
@@ -372,7 +374,7 @@ class HorizontalCandidateComponent :
      */
     private fun fetchNextSlice(continueFromStart: Int = -1) {
         if (continueFromStart >= 0) pendingOrphanTailStart = continueFromStart
-        if (prefetchInFlight) return
+        if (prefetchInFlight || service.touchProbeActive || service.touchLatticeShowing) return
         prefetchInFlight = true
         val offset = pageCandidates.size
         val generation = queryGeneration
@@ -664,7 +666,9 @@ class HorizontalCandidateComponent :
                 }
                 holder.itemView.setOnClickListener {
                     prepareSelectFeedback(holder.candidate.text, holder.ui.text)
-                    fcitx.launchOnReady { it.select(holder.idx) }
+                    if (!service.selectDisplayedCandidate(holder.candidate.text)) {
+                        fcitx.launchOnReady { it.select(holder.idx) }
+                    }
                 }
                 holder.itemView.setOnLongClickListener {
                     inputView.showCandidateActionMenu(

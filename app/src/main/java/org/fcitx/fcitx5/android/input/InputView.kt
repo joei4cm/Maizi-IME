@@ -433,10 +433,12 @@ class InputView(
         when (it) {
             is FcitxEvent.CandidateListEvent -> {
                 if (service.voicePredictionsShowing && it.data.candidates.isEmpty()) return
+                if (service.hidesEngineCandidates(it.data.candidates)) return
                 broadcaster.onCandidateUpdate(it.data)
             }
             is FcitxEvent.PagedCandidateEvent -> {
                 if (service.voicePredictionsShowing && it.data.candidates.isEmpty()) return
+                if (service.hidesEngineCandidates(it.data.candidates)) return
                 broadcaster.onPagedCandidateUpdate(it.data)
             }
             is FcitxEvent.ClientPreeditEvent -> {
@@ -486,9 +488,8 @@ class InputView(
         vh?.let {
             horizontalCandidate.prepareSelectFeedback(it.candidate.text, it.ui.text)
         }
-        if (service.voicePredictionsShowing) {
-            val candidate = horizontalCandidate.candidateAtVisiblePosition(position) ?: return false
-            service.commitVoicePrediction(candidate.text)
+        val shown = horizontalCandidate.candidateAtVisiblePosition(position)
+        if (shown != null && service.selectDisplayedCandidate(shown.text)) {
             return true
         }
         service.postFcitxJob {
@@ -1030,7 +1031,10 @@ class InputView(
             val number = idx + 1
             val sel = horizontalCandidate.selectionIndexForLocalNumber(number) ?: return@let
             horizontalCandidate.prepareFlyAnimationForLocalNumber(number)
-            service.postFcitxJob { select(sel) }
+            val picked = horizontalCandidate.candidateForLocalNumber(number)
+            if (picked == null || !service.selectDisplayedCandidate(picked.text)) {
+                service.postFcitxJob { select(sel) }
+            }
             return true
         }
 

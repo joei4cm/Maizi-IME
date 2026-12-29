@@ -17,6 +17,14 @@ class CandidatesPagingSource(val fcitx: FcitxConnection, val total: Int, val off
         // use candidate index for key, null means load from beginning (with offset)
         val startIndex = params.key ?: offset
         val pageSize = params.loadSize
+        if (org.fcitx.fcitx5.android.input.keyboard.SoftTouchMerge.showing) {
+            val words = org.fcitx.fcitx5.android.input.keyboard.SoftTouchMerge.words
+            val end = (startIndex + pageSize).coerceAtMost(words.size)
+            val page = (startIndex until end).map { ExpandedCandidate(it, words[it]) }
+            val nextKey = if (end < words.size) end else null
+            val prevKey = if (startIndex > 0) (startIndex - pageSize).coerceAtLeast(0) else null
+            return LoadResult.Page(page, prevKey, nextKey)
+        }
         Timber.d("getCandidates(offset=$startIndex, limit=$pageSize)")
         val (ime, candidates) = fcitx.runOnReady {
             inputMethodEntryCached.uniqueName to getCandidates(startIndex, pageSize)
