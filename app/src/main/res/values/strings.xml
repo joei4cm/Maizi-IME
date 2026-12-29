@@ -565,7 +565,7 @@
     <string name="voice_language_ko">Korean</string>
     <string name="voice_language_yue">Cantonese</string>
     <string name="voice_asr_kind">Recognition engine</string>
-    <string name="voice_asr_kind_sensevoice">SenseVoice-Small (~230 MB, default)</string>
+    <string name="voice_asr_kind_sensevoice">SenseVoice-Small (~230 MB, default; streams while speaking)</string>
     <string name="voice_asr_kind_qwen3">Qwen3-ASR 0.6B (~940 MB, more accurate; recognizes once at end)</string>
     <string name="voice_input">Voice input</string>
     <string name="voice_input_listening">Listening…</string>

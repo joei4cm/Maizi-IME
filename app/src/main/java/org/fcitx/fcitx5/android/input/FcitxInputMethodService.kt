@@ -424,6 +424,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 }
             }
             is FcitxEvent.CandidateListEvent -> {
+                // 语音联想是本地候选。引擎随后发来的空列表不要把它冲掉；用户一开始打字再让位。
+                if (voicePredictionsShowing && event.data.candidates.isEmpty()) {
+                    return
+                }
+                if (event.data.candidates.isNotEmpty()) voicePredictionsShowing = false
                 lastCandidateListData = event.data
                 // Candidate set changed → re-evaluate fly-text arming. On this device's default
                 // config (show_candidates_window=Disabled) the engine emits THIS event and never
@@ -432,12 +437,19 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 refreshFlyTextState()
             }
             is FcitxEvent.PagedCandidateEvent -> {
+                if (voicePredictionsShowing && event.data.candidates.isEmpty()) {
+                    return
+                }
+                if (event.data.candidates.isNotEmpty()) voicePredictionsShowing = false
                 lastPagedCandidateData = event.data
                 // Candidate set changed (appeared / cleared / repaged) → re-evaluate the fly-text
                 // gate and re-map which candidate rects a gesture resolves against.
                 refreshFlyTextState()
             }
             is FcitxEvent.InputPanelEvent -> {
+                if (voicePredictionsShowing && event.data.preedit.isNotEmpty()) {
+                    clearVoicePredictions()
+                }
                 // When the floating candidate window isn't rendering the composing letters
                 // (showPreedit == false, the default), push the preedit to the target text box so
                 // the letters (e.g. pinyin) appear inline at the cursor instead of only inside our
@@ -881,6 +893,45 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
      * engine emits again.
      */
     var lastPagedCandidateData = FcitxEvent.PagedCandidateEvent.Data.Empty
+
+    /** 语音上屏后的本地联想候选。点选时直接 commit，不走引擎 select。 */
+    var voicePredictionsShowing = false
+        private set
+
+    fun showVoicePredictions(words: List<String>) {
+        if (words.isEmpty()) return
+        val candidates = words.mapIndexed { i, w ->
+            org.fcitx.fcitx5.android.core.CandidateWord((i + 1).toString(), w, "")
+        }.toTypedArray()
+        voicePredictionsShowing = true
+        val list = FcitxEvent.CandidateListEvent.Data(candidates.size, candidates)
+        val paged = FcitxEvent.PagedCandidateEvent.Data(
+            candidates, 0, FcitxEvent.PagedCandidateEvent.LayoutHint.Horizontal, false, false,
+        )
+        lastCandidateListData = list
+        lastPagedCandidateData = paged
+        inputView?.presentLocalCandidates(list)
+        candidatesView?.presentLocalCandidates(paged)
+        refreshFlyTextState()
+    }
+
+    fun clearVoicePredictions() {
+        if (!voicePredictionsShowing) return
+        voicePredictionsShowing = false
+        lastCandidateListData = FcitxEvent.CandidateListEvent.Data()
+        lastPagedCandidateData = FcitxEvent.PagedCandidateEvent.Data.Empty
+        inputView?.presentLocalCandidates(lastCandidateListData)
+        candidatesView?.presentLocalCandidates(lastPagedCandidateData)
+        refreshFlyTextState()
+    }
+
+    fun commitVoicePrediction(text: String) {
+        if (text.isEmpty()) return
+        clearVoicePredictions()
+        commitText(text)
+        val before = currentInputConnection?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+        showVoicePredictions(org.fcitx.fcitx5.android.data.voice.VoiceNextWord.predict(before))
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         /**

@@ -176,6 +176,11 @@ class CandidatesView(
         handleFcitxEvent(FcitxEvent.PagedCandidateEvent(pagedData))
     }
 
+    /** 语音联想等本地候选：不经过引擎事件通道。 */
+    fun presentLocalCandidates(data: FcitxEvent.PagedCandidateEvent.Data) {
+        handleFcitxEvent(FcitxEvent.PagedCandidateEvent(data))
+    }
+
     override fun handleFcitxEvent(it: FcitxEvent<*>) {
         when (it) {
             is FcitxEvent.InputPanelEvent -> {
@@ -183,6 +188,7 @@ class CandidatesView(
                 updateUi()
             }
             is FcitxEvent.PagedCandidateEvent -> {
+                if (service.voicePredictionsShowing && it.data.candidates.isEmpty()) return
                 applyPaged(it.data)
                 translationChips.setSource(paged.candidates.firstOrNull()?.text)
                 updateUi()
@@ -444,6 +450,10 @@ class CandidatesView(
         val engineIndex = engineIndexAt(position)
         CandidateFrequency.record(candidate.text)
         armPickEffect(position)
+        if (service.voicePredictionsShowing) {
+            service.commitVoicePrediction(candidate.text)
+            return true
+        }
         fcitx.launchOnReady { it.select(engineIndex) }
         return true
     }

@@ -105,6 +105,26 @@ object KeyHitResolver {
      */
     const val PRIOR_PENALTY_FRACTION = 0.30f
 
+    /**
+     * Paek-style anchor: a tap inside this fraction of the geometrically nearest key
+     * (from the scoring center) keeps that key even when the syllable prior disagrees.
+     * Boundary taps outside the anchor still follow the prior.
+     */
+    const val ANCHOR_FRACTION = 0.22f
+
+    fun insideAnchor(
+        touchX: Float,
+        touchY: Float,
+        centerX: Float,
+        centerY: Float,
+        width: Float,
+        height: Float,
+    ): Boolean {
+        if (width <= 0f || height <= 0f) return false
+        return abs(touchX - centerX) <= width * ANCHOR_FRACTION &&
+            abs(touchY - centerY) <= height * ANCHOR_FRACTION
+    }
+
     fun score(touchX: Float, centerX: Float, forgiveRight: Boolean): Float {
         val dx = touchX - centerX
         if (forgiveRight && dx > 0f) return dx * RIGHT_SIDE_WEIGHT
@@ -137,11 +157,15 @@ object KeyHitResolver {
         priors: FloatArray? = null,
     ): Int {
         if (centers.isEmpty()) return -1
+        val geometric = nearest1D(touchX, centers, forgiveRight)
+        val anchored = geometric >= 0 &&
+            abs(touchX - centers[geometric]) <= widths.getOrElse(geometric) { 0f } * ANCHOR_FRACTION
+        val usePriors = if (anchored) null else priors
         var best = 0
         var bestScore = Float.POSITIVE_INFINITY
         val scores = FloatArray(centers.size)
         for (i in centers.indices) {
-            val prior = priors?.getOrElse(i) { 0f }?.coerceIn(0f, 1f) ?: 0f
+            val prior = usePriors?.getOrElse(i) { 0f }?.coerceIn(0f, 1f) ?: 0f
             val s = score(touchX, centers[i], forgiveRight.getOrElse(i) { false }) +
                 prior * widths.getOrElse(i) { 0f } * PRIOR_PENALTY_FRACTION
             scores[i] = s
@@ -153,6 +177,19 @@ object KeyHitResolver {
         if (stickyIndex in centers.indices && stickyIndex != best) {
             val margin = widths[stickyIndex] * SWITCH_MARGIN_FRACTION
             if (bestScore + margin >= scores[stickyIndex]) return stickyIndex
+        }
+        return best
+    }
+
+    private fun nearest1D(touchX: Float, centers: FloatArray, forgiveRight: BooleanArray): Int {
+        var best = 0
+        var bestScore = Float.POSITIVE_INFINITY
+        for (i in centers.indices) {
+            val s = score(touchX, centers[i], forgiveRight.getOrElse(i) { false })
+            if (s < bestScore) {
+                bestScore = s
+                best = i
+            }
         }
         return best
     }
@@ -169,13 +206,22 @@ object KeyHitResolver {
         forgiveRight: BooleanArray,
         stickyIndex: Int = -1,
         priors: FloatArray? = null,
+        heights: FloatArray? = null,
     ): Int {
         if (centersX.isEmpty() || centersX.size != centersY.size) return -1
+        val geometric = nearest2D(touchX, touchY, centersX, centersY, forgiveRight)
+        val geoH = heights?.getOrElse(geometric) { widths.getOrElse(geometric) { 0f } }
+            ?: widths.getOrElse(geometric) { 0f }
+        val anchored = geometric >= 0 && insideAnchor(
+            touchX, touchY, centersX[geometric], centersY[geometric],
+            widths.getOrElse(geometric) { 0f }, geoH,
+        )
+        val usePriors = if (anchored) null else priors
         var best = 0
         var bestScore = Float.POSITIVE_INFINITY
         val scores = FloatArray(centersX.size)
         for (i in centersX.indices) {
-            val prior = priors?.getOrElse(i) { 0f }?.coerceIn(0f, 1f) ?: 0f
+            val prior = usePriors?.getOrElse(i) { 0f }?.coerceIn(0f, 1f) ?: 0f
             val s = score2D(
                 touchX,
                 touchY,
@@ -192,6 +238,55 @@ object KeyHitResolver {
         if (stickyIndex in centersX.indices && stickyIndex != best) {
             val margin = widths[stickyIndex] * SWITCH_MARGIN_FRACTION
             if (bestScore + margin >= scores[stickyIndex]) return stickyIndex
+        }
+        return best
+    }
+
+    /** Second-best 2D key, or -1. Used to keep a legal boundary letter when the winner is illegal. */
+    fun runnerUp2D(
+        touchX: Float,
+        touchY: Float,
+        centersX: FloatArray,
+        centersY: FloatArray,
+        widths: FloatArray,
+        forgiveRight: BooleanArray,
+        winner: Int,
+        priors: FloatArray? = null,
+    ): Int {
+        if (centersX.isEmpty() || winner !in centersX.indices) return -1
+        var second = -1
+        var secondScore = Float.POSITIVE_INFINITY
+        for (i in centersX.indices) {
+            if (i == winner) continue
+            val prior = priors?.getOrElse(i) { 0f }?.coerceIn(0f, 1f) ?: 0f
+            val s = score2D(
+                touchX, touchY, centersX[i], centersY[i], forgiveRight.getOrElse(i) { false },
+            ) + prior * widths.getOrElse(i) { 0f } * PRIOR_PENALTY_FRACTION
+            if (s < secondScore) {
+                secondScore = s
+                second = i
+            }
+        }
+        return second
+    }
+
+    private fun nearest2D(
+        touchX: Float,
+        touchY: Float,
+        centersX: FloatArray,
+        centersY: FloatArray,
+        forgiveRight: BooleanArray,
+    ): Int {
+        var best = 0
+        var bestScore = Float.POSITIVE_INFINITY
+        for (i in centersX.indices) {
+            val s = score2D(
+                touchX, touchY, centersX[i], centersY[i], forgiveRight.getOrElse(i) { false },
+            )
+            if (s < bestScore) {
+                bestScore = s
+                best = i
+            }
         }
         return best
     }

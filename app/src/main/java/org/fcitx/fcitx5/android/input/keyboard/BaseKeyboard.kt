@@ -455,15 +455,53 @@ abstract class BaseKeyboard(
             )
         }
         val widths = FloatArray(keys.size) { keys[it].bounds.width().toFloat() }
+        val heights = FloatArray(keys.size) { keys[it].bounds.height().toFloat() }
         val minW = widths.minOrNull() ?: return null
         val forgive = BooleanArray(keys.size) {
             letterish[it] && widths[it] <= minW * 1.25f
         }
         val priors = syllablePriorsFor(keys)
-        val idx = KeyHitResolver.pick2D(
-            touchX, touchY, centersX, centersY, widths, forgive, priors = priors,
+        var idx = KeyHitResolver.pick2D(
+            touchX, touchY, centersX, centersY, widths, forgive, priors = priors, heights = heights,
         )
+        idx = preferLegalBoundaryLetter(idx, touchX, touchY, centersX, centersY, widths, forgive, priors, keys)
         return keys.getOrNull(idx)
+    }
+
+    /**
+     * Boundary tap whose winner cannot continue the current syllable: keep the runner-up
+     * when that letter is legal and the two scores are close. Center taps stay on the
+     * anchored key because [KeyHitResolver.pick2D] already ignored the prior there.
+     */
+    private fun preferLegalBoundaryLetter(
+        winner: Int,
+        touchX: Float,
+        touchY: Float,
+        centersX: FloatArray,
+        centersY: FloatArray,
+        widths: FloatArray,
+        forgive: BooleanArray,
+        priors: FloatArray?,
+        keys: List<KeyView>,
+    ): Int {
+        val prefix = SoftPinyinPrefix.currentPrefix()
+        if (prefix.isEmpty() || winner !in keys.indices) return winner
+        val primary = letterOf(keys[winner]) ?: return winner
+        if (SoftPinyinPrefix.isNextLetterAllowed(prefix, primary)) return winner
+        val height = keys[winner].bounds.height().toFloat()
+        if (KeyHitResolver.insideAnchor(
+                touchX, touchY, centersX[winner], centersY[winner], widths[winner], height,
+            )
+        ) {
+            return winner
+        }
+        val second = KeyHitResolver.runnerUp2D(
+            touchX, touchY, centersX, centersY, widths, forgive, winner, priors,
+        )
+        if (second !in keys.indices) return winner
+        val alt = letterOf(keys[second]) ?: return winner
+        if (!SoftPinyinPrefix.isNextLetterAllowed(prefix, alt)) return winner
+        return second
     }
 
     /** Soft prior array aligned with [keys], or null when no pinyin preedit tail is active. */
@@ -474,7 +512,7 @@ abstract class BaseKeyboard(
         if (mask == 0) return null
         return FloatArray(keys.size) { i ->
             val ch = letterOf(keys[i]) ?: return@FloatArray 0f
-            if ((mask and (1 shl (ch - 'a'))) != 0) 0f else 1f
+            SoftPinyinPrefix.nextLetterPrior(prefix, ch)
         }
     }
 

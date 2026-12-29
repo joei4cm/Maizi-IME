@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
+import org.fcitx.fcitx5.android.data.voice.VoiceContextCorrect
 import org.fcitx.fcitx5.android.data.voice.VoiceModelManager
 import org.fcitx.fcitx5.android.data.voice.VoiceRecognizer
 import timber.log.Timber
@@ -30,9 +31,10 @@ import kotlin.math.sqrt
  * 本地语音输入会话控制：
  * 录音（16kHz 单声道 PCM）→ silero-vad 静音断句 → 当前选中的离线 ASR 整段识别。
  *
- * **SenseVoice 准流式上屏**：每识别完一段（说话中一个停顿）就把**累积文本**通过 [onPartialText]
- * 发出。**Qwen3** 单次解码很慢，句中分段会叠乘等待，因此只在会话结束识别一次整段 PCM。
+ * **SenseVoice 流式上屏**：说话过程中周期性重识别整段 PCM，预览文本可以改写前面的字。
+ * 结束时再整段识别一次，用后文纠正前面的结果。**Qwen3** 单次解码很慢，只在会话结束识别一次。
  * 会话结束（手动停止 / 静音自动结束）才通过 [onSessionEnd] 交最终文本一次性上屏，空串表示放弃。
+ * 上屏前用 [contextBefore] 去掉和前文重复的开头。
  *
  * [onAudioLevel] 每 0.1s 发一次当前音量（0..1），驱动录音动画。
  * 所有回调均在主线程发出。
@@ -49,6 +51,8 @@ class VoiceInputController(
     private val onError: (String) -> Unit,
     /** 本会话首次检测到非静音采样时回调一次（物理键盘看不到工具栏音浪时的进声确认）。 */
     private val onMicReceiving: () -> Unit = {},
+    /** 开录时光标前的已有文本，供识别结果去重。 */
+    private val contextBefore: () -> String = { "" },
 ) {
     enum class State {
         Idle, Recording, Recognizing
@@ -105,6 +109,16 @@ class VoiceInputController(
      */
     private val sessionPcm = FloatArray(MAX_SESSION_PCM_SAMPLES)
     private var sessionPcmLen = 0
+    private val pcmLock = Any()
+
+    /** 开录时截取的前文。 */
+    private var sessionContext = ""
+
+    /** SenseVoice 流式重识别：距上次送去识别的 PCM 长度。 */
+    private var lastStreamPcmLen = 0
+
+    @Volatile
+    private var streamInFlight = false
 
     /** 会话结束 60s 无新会话就释放识别器（约 300MB 内存），避免常驻拖累整机流畅度。 */
     private val releaseRecognizerRunnable = Runnable {
@@ -179,6 +193,9 @@ class VoiceInputController(
         recognizeFailed = false
         micReceivingNotified = false
         sessionPcmLen = 0
+        lastStreamPcmLen = 0
+        streamInFlight = false
+        sessionContext = runCatching { contextBefore() }.getOrDefault("")
         sessionId += 1
         prerollLen = 0
         mainHandler.removeCallbacks(releaseRecognizerRunnable)
@@ -221,26 +238,25 @@ class VoiceInputController(
             pending.forEach { it.join() }
             synchronized(pendingRecognitions) { pendingRecognitions.clear() }
             val asrKind = AppPrefs.getInstance().voice.voiceAsrKind.getValue()
-            // Qwen：句中从不分段识别，收尾整段一次。SenseVoice：仅 VAD 空切时兜底。
-            val needSessionRecognize = when (asrKind) {
-                VoiceAsrKind.Qwen3 -> sessionPcmLen >= MIN_FORCE_RECOGNIZE_SAMPLES
-                VoiceAsrKind.SenseVoice ->
-                    sessionText.isEmpty() && sessionPcmLen >= MIN_FORCE_RECOGNIZE_SAMPLES
-            }
+            // 结束时整段重识别：后文可以改掉句中流式预览里的错字。
+            val needSessionRecognize = sessionPcmLen >= MIN_FORCE_RECOGNIZE_SAMPLES
             if (needSessionRecognize) {
                 Timber.i(
                     "session-recognize kind=%s pcm len=%d peak=%.4f",
                     asrKind, sessionPcmLen, sessionPeakAbs,
                 )
-                val samples = sessionPcm.copyOf(sessionPcmLen)
+                val samples = snapshotPcm()
                 val text = VoiceRecognizer.recognize(samples)
                 when {
                     text == null -> recognizeFailed = true
                     text.isNotEmpty() -> {
-                        sessionText = text
-                        mainHandler.post { onPartialText(text) }
+                        sessionText = VoiceContextCorrect.apply(sessionContext, text)
+                        val preview = sessionText
+                        mainHandler.post { onPartialText(preview) }
                     }
                 }
+            } else if (sessionText.isNotEmpty()) {
+                sessionText = VoiceContextCorrect.apply(sessionContext, sessionText)
             }
             val text = sessionText
             val peak = sessionPeakAbs
@@ -379,6 +395,7 @@ class VoiceInputController(
                 }
                 appendSessionPcm(chunkFloats, n)
                 appendPreroll(chunkFloats, n)
+                maybeStreamPartial()
                 localVad.acceptWaveform(
                     if (n == chunkFloats.size) chunkFloats else chunkFloats.copyOf(n)
                 )
@@ -402,11 +419,56 @@ class VoiceInputController(
     }
 
     private fun appendSessionPcm(samples: FloatArray, n: Int) {
-        val room = sessionPcm.size - sessionPcmLen
-        if (room <= 0) return
-        val take = minOf(n, room)
-        System.arraycopy(samples, 0, sessionPcm, sessionPcmLen, take)
-        sessionPcmLen += take
+        synchronized(pcmLock) {
+            val room = sessionPcm.size - sessionPcmLen
+            if (room <= 0) return
+            val take = minOf(n, room)
+            System.arraycopy(samples, 0, sessionPcm, sessionPcmLen, take)
+            sessionPcmLen += take
+        }
+    }
+
+    private fun snapshotPcm(): FloatArray = synchronized(pcmLock) {
+        sessionPcm.copyOf(sessionPcmLen)
+    }
+
+    private fun pcmLen(): Int = synchronized(pcmLock) { sessionPcmLen }
+
+    /**
+     * SenseVoice：说话中每约 0.8s 重识别当前整段 PCM，预览可以改写前面的字。
+     * 上一轮还没回来就跳过，避免识别队列越积越长。
+     */
+    private fun maybeStreamPartial() {
+        if (!recording) return
+        if (AppPrefs.getInstance().voice.voiceAsrKind.getValue() != VoiceAsrKind.SenseVoice) return
+        if (!micReceivingNotified) return
+        val len = pcmLen()
+        if (len < MIN_STREAM_SAMPLES) return
+        if (len - lastStreamPcmLen < STREAM_INTERVAL_SAMPLES) return
+        if (streamInFlight) return
+        lastStreamPcmLen = len
+        streamInFlight = true
+        val samples = snapshotPcm()
+        val sid = sessionId
+        val job = scope.launch(recognizeDispatcher) {
+            try {
+                val text = VoiceRecognizer.recognize(samples)
+                if (text == null) {
+                    recognizeFailed = true
+                    return@launch
+                }
+                if (sid != sessionId || text.isEmpty()) return@launch
+                val corrected = VoiceContextCorrect.apply(sessionContext, text)
+                if (corrected.isEmpty()) return@launch
+                sessionText = corrected
+                mainHandler.post {
+                    if (sid == sessionId) onPartialText(corrected)
+                }
+            } finally {
+                streamInFlight = false
+            }
+        }
+        synchronized(pendingRecognitions) { pendingRecognitions.add(job) }
     }
 
     /** 滚动保留最近 [PRE_ROLL_SAMPLES] 个采样的前文（就地搬移，不分配）。 */
@@ -425,35 +487,10 @@ class VoiceInputController(
         prerollLen += n
     }
 
-    /** 取出 VAD 已切出的完整语音段，垫上 0.5s 前文后识别，累积进会话文本并发出预览。 */
+    /** VAD 只负责静音检测；切出的段丢掉，识别改走整段 PCM（流式预览 + 结束纠错）。 */
     private fun drainVad(localVad: Vad) {
-        // Qwen 单次推理重，句中分段只拖慢结束；PCM 仍由 captureLoop 攒进 sessionPcm。
-        if (AppPrefs.getInstance().voice.voiceAsrKind.getValue() == VoiceAsrKind.Qwen3) {
-            while (!localVad.empty()) {
-                localVad.pop()
-            }
-            return
-        }
         while (!localVad.empty()) {
-            val segment = localVad.front()
             localVad.pop()
-            val samples = segment.samples
-            if (samples.size < MIN_SEGMENT_SAMPLES) continue
-            val pre = if (prerollLen > 0) prerollBuf.copyOf(prerollLen) else FloatArray(0)
-            val padded = pre + samples
-            val job = scope.launch(recognizeDispatcher) {
-                val text = VoiceRecognizer.recognize(padded)
-                if (text == null) {
-                    recognizeFailed = true
-                    return@launch
-                }
-                if (text.isNotEmpty()) {
-                    sessionText += text
-                    val snapshot = sessionText
-                    mainHandler.post { onPartialText(snapshot) }
-                }
-            }
-            synchronized(pendingRecognitions) { pendingRecognitions.add(job) }
         }
     }
 
@@ -545,6 +582,10 @@ class VoiceInputController(
         private const val MAX_SESSION_PCM_SAMPLES = SAMPLE_RATE * 20
         /** 至少约 0.3s 才值得整段兜底，避免误识别环境底噪。 */
         private const val MIN_FORCE_RECOGNIZE_SAMPLES = SAMPLE_RATE * 3 / 10
+        /** 流式预览至少攒够约 0.6s 再开始识别。 */
+        private const val MIN_STREAM_SAMPLES = SAMPLE_RATE * 6 / 10
+        /** 流式重识别间隔约 0.8s。 */
+        private const val STREAM_INTERVAL_SAMPLES = SAMPLE_RATE * 8 / 10
 
         /**
          * 录音源优先级：MIC 优先。Titan Elite 等 OEM 上 VOICE_RECOGNITION 常能 init
