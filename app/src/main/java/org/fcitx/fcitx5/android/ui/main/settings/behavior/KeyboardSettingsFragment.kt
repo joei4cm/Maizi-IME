@@ -27,6 +27,7 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             title = getString(R.string.theme)
             summary = getString(R.string.virtual_keyboard_theme_summary)
             isIconSpaceReserved = false
+            widgetLayoutResource = R.layout.preference_widget_chevron
             order = -100
             setOnPreferenceClickListener {
                 navigateWithAnim(SettingsRoute.Theme)
@@ -110,6 +111,7 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         this.title = getString(title)
         this.summary = getString(summary)
         isIconSpaceReserved = false
+        widgetLayoutResource = R.layout.preference_widget_chevron
         this.order = order
         setOnPreferenceClickListener {
             navigateWithAnim(route)

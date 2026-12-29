@@ -50,11 +50,13 @@ abstract class PaddingPreferenceFragment : MyPreferenceFragment() {
         val topPad = (CardGroupDecoration.CARD_TOP_PAD_DP * density).toInt()
         val bottomPad = (CardGroupDecoration.CARD_BOTTOM_PAD_DP * density).toInt()
         listView.setPadding(pad, topPad, pad, bottomPad)
-        // The page behind the cards is a deeper tone than the cards themselves, so the cards
-        // read as raised surfaces (iOS / WeChat look).
+        // Warm paper behind the white cards, so each group reads as a raised surface.
         listView.setBackgroundColor(
             ContextCompat.getColor(requireContext(), R.color.settings_page_bg)
         )
+        if (gridSpanCount == 1) {
+            listView.addItemDecoration(SettingsRowDivider(listView))
+        }
         // clipToPadding=false so a card can rise to a flat top edge at the screen top on scroll
         // (clipped at the list bounds), instead of being cut short by a padding rectangle.
         listView.clipToPadding = false

@@ -25,14 +25,13 @@ import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsNavPreference
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.update.UpdateChecker
 import org.fcitx.fcitx5.android.update.UpdateInfo
 import org.fcitx.fcitx5.android.update.UpdateManager
 import org.fcitx.fcitx5.android.utils.addCategory
-import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
-import org.fcitx.fcitx5.android.utils.setup
 import timber.log.Timber
 
 class MainFragment : PaddingPreferenceFragment() {
@@ -75,12 +74,18 @@ class MainFragment : PaddingPreferenceFragment() {
     private fun PreferenceCategory.addDestinationPreference(
         @StringRes title: Int,
         @DrawableRes icon: Int,
-        route: SettingsRoute,
+        route: SettingsRoute? = null,
         summary: String? = null,
+        showChevron: Boolean = true,
+        onClick: (() -> Unit)? = null,
     ): Preference {
-        val pref = Preference(context).apply {
-            setup(title = context.getString(title), summary = summary, icon = icon) {
-                navigateWithAnim(route)
+        val pref = SettingsNavPreference(context, showChevron).apply {
+            setTitle(title)
+            setSummary(summary)
+            setIcon(icon)
+            setOnPreferenceClickListener {
+                if (onClick != null) onClick() else route?.let { navigateWithAnim(it) }
+                true
             }
         }
         addPreference(pref)
@@ -92,27 +97,24 @@ class MainFragment : PaddingPreferenceFragment() {
             addCategory(R.string.settings_group_input) {
                 pinyinEnginePref = addDestinationPreference(
                     R.string.pinyin_engine,
-                    R.drawable.ic_baseline_language_24,
+                    R.drawable.ic_baseline_spellcheck_24,
                     SettingsRoute.PinyinEngine,
                     currentPinyinEngineSummary(),
                 )
                 addDestinationPreference(
                     R.string.input_methods,
-                    R.drawable.ic_baseline_language_24,
+                    R.drawable.ic_baseline_view_module_24,
                     SettingsRoute.InputMethodList,
-                    getString(R.string.settings_summary_input_methods),
                 )
                 addDestinationPreference(
                     R.string.dictionary,
                     R.drawable.ic_baseline_library_books_24,
                     SettingsRoute.Dictionary,
-                    getString(R.string.settings_summary_dictionary),
                 )
                 addDestinationPreference(
                     R.string.plugins,
-                    R.drawable.ic_baseline_android_24,
+                    R.drawable.ic_baseline_extension_24,
                     SettingsRoute.Plugin,
-                    getString(R.string.settings_summary_plugins),
                 )
             }
             addCategory(R.string.settings_group_keyboard) {
@@ -124,15 +126,13 @@ class MainFragment : PaddingPreferenceFragment() {
                 )
                 addDestinationPreference(
                     R.string.hardware_keyboard,
-                    R.drawable.ic_baseline_keyboard_24,
+                    R.drawable.ic_baseline_keyboard_tab_24,
                     SettingsRoute.HardwareKeyboard,
-                    getString(R.string.settings_summary_hardware_keyboard),
                 )
                 addDestinationPreference(
                     R.string.shortcut_keys,
-                    R.drawable.ic_baseline_keyboard_tab_24,
+                    R.drawable.ic_baseline_space_bar_24,
                     SettingsRoute.ShortcutKeys,
-                    getString(R.string.settings_summary_shortcut_keys),
                 )
             }
             addCategory(R.string.settings_group_candidates) {
@@ -140,19 +140,16 @@ class MainFragment : PaddingPreferenceFragment() {
                     R.string.candidate_bar_options,
                     R.drawable.ic_baseline_list_alt_24,
                     SettingsRoute.CandidateBar,
-                    getString(R.string.settings_summary_candidate_bar),
                 )
                 addDestinationPreference(
                     R.string.theme,
                     R.drawable.ic_baseline_palette_24,
                     SettingsRoute.Theme,
-                    getString(R.string.settings_summary_theme),
                 )
                 addDestinationPreference(
                     R.string.emoji_and_symbols,
                     R.drawable.ic_baseline_emoji_symbols_24,
                     SettingsRoute.Symbol,
-                    getString(R.string.settings_summary_symbols),
                 )
             }
             addCategory(R.string.settings_group_assist) {
@@ -160,51 +157,43 @@ class MainFragment : PaddingPreferenceFragment() {
                     R.string.voice_input,
                     R.drawable.ic_baseline_mic_24,
                     SettingsRoute.VoiceInput,
-                    getString(R.string.settings_summary_voice),
                 )
                 addDestinationPreference(
                     R.string.translation_settings,
                     R.drawable.ic_baseline_language_24,
                     SettingsRoute.Translation,
-                    getString(R.string.settings_summary_translation),
                 )
                 addDestinationPreference(
                     R.string.clipboard,
                     R.drawable.ic_clipboard,
                     SettingsRoute.Clipboard,
-                    getString(R.string.settings_summary_clipboard),
                 )
             }
             addCategory(R.string.settings_group_more) {
                 addDestinationPreference(
                     R.string.advanced,
-                    R.drawable.ic_baseline_more_horiz_24,
+                    R.drawable.ic_baseline_tune_24,
                     SettingsRoute.Advanced,
-                    getString(R.string.settings_summary_advanced),
                 )
             }
             addCategory(R.string.about) {
-                isIconSpaceReserved = false
-                val pref = Preference(requireContext()).apply {
-                    setup(
-                        title = getString(R.string.check_update),
-                        icon = R.drawable.ic_baseline_sync_24
-                    ) { checkForUpdates(manual = true) }
-                    setSummary(R.string.update_status_unknown)
-                }
-                checkUpdatePref = pref
-                addPreference(pref)
-                addPreference(
+                checkUpdatePref = addDestinationPreference(
+                    R.string.check_update,
+                    R.drawable.ic_baseline_sync_24,
+                    summary = getString(R.string.update_status_unknown),
+                    showChevron = false,
+                    onClick = { checkForUpdates(manual = true) },
+                )
+                addDestinationPreference(
                     R.string.about_app,
+                    R.drawable.ic_baseline_info_24,
+                    SettingsRoute.About,
                     BuildConfig.VERSION_NAME,
-                    R.drawable.ic_baseline_info_24
-                ) {
-                    navigateWithAnim(SettingsRoute.About)
-                }
+                )
                 addDestinationPreference(
                     R.string.changelog,
-                    R.drawable.ic_baseline_list_alt_24,
-                    SettingsRoute.Changelog
+                    R.drawable.ic_baseline_text_format_24,
+                    SettingsRoute.Changelog,
                 )
             }
         }

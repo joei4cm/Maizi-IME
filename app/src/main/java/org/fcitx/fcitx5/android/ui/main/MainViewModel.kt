@@ -15,8 +15,6 @@ class MainViewModel : ViewModel() {
 
     val toolbarTitle = MutableLiveData(appContext.getString(R.string.app_name))
 
-    val toolbarShadow = MutableLiveData(true)
-
     val toolbarSaveButtonOnClickListener = MutableLiveData<(() -> Unit)?>()
 
     val toolbarEditButtonVisible = MutableLiveData(false)
@@ -33,14 +31,6 @@ class MainViewModel : ViewModel() {
 
     fun setToolbarTitle(title: String) {
         toolbarTitle.value = title
-    }
-
-    fun enableToolbarShadow() {
-        toolbarShadow.value = true
-    }
-
-    fun disableToolbarShadow() {
-        toolbarShadow.value = false
     }
 
     fun enableToolbarSaveButton(onClick: () -> Unit) {

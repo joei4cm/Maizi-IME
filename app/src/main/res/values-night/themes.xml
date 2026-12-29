@@ -10,6 +10,9 @@
         <item name="colorLogVerbose">@color/grey_400</item>
         <!-- Restyles every settings row across the app (layouts, spacing, type scale). -->
         <item name="preferenceTheme">@style/SettingsPreferenceTheme</item>
+        <item name="android:windowBackground">@color/settings_page_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
     <style name="Theme.DialogTheme" parent="@android:style/Theme.DeviceDefault.Dialog" />

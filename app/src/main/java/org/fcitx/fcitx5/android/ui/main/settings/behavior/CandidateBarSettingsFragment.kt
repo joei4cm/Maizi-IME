@@ -63,6 +63,7 @@ class CandidateBarSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInsta
             title = getString(R.string.candidates_window)
             summary = getString(R.string.settings_summary_candidates_window)
             isIconSpaceReserved = false
+            widgetLayoutResource = R.layout.preference_widget_chevron
             setOnPreferenceClickListener {
                 navigateWithAnim(SettingsRoute.CandidatesWindow)
                 true

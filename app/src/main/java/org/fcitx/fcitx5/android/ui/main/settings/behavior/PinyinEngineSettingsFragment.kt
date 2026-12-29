@@ -97,6 +97,7 @@ class PinyinEngineSettingsFragment : PaddingPreferenceFragment() {
                 summary = getString(R.string.pinyin_engine_more_im_summary)
                 isIconSpaceReserved = false
                 isSingleLineTitle = false
+                widgetLayoutResource = R.layout.preference_widget_chevron
                 setOnPreferenceClickListener {
                     navigateWithAnim(SettingsRoute.InputMethodList)
                     true
@@ -108,6 +109,7 @@ class PinyinEngineSettingsFragment : PaddingPreferenceFragment() {
                 summary = getString(R.string.pinyin_engine_plugins_summary)
                 isIconSpaceReserved = false
                 isSingleLineTitle = false
+                widgetLayoutResource = R.layout.preference_widget_chevron
                 setOnPreferenceClickListener {
                     navigateWithAnim(SettingsRoute.Plugin)
                     true

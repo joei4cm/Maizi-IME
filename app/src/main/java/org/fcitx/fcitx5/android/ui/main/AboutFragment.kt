@@ -7,6 +7,7 @@ package org.fcitx.fcitx5.android.ui.main
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.preference.Preference
 import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
@@ -27,11 +28,17 @@ class AboutFragment : PaddingPreferenceFragment() {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.privacyPolicyUrl)))
             }
             addPreference(
-                R.string.open_source_licenses,
-                R.string.licenses_of_third_party_libraries
-            ) {
-                navigateWithAnim(SettingsRoute.License)
-            }
+                Preference(requireContext()).apply {
+                    title = getString(R.string.open_source_licenses)
+                    summary = getString(R.string.licenses_of_third_party_libraries)
+                    isIconSpaceReserved = false
+                    widgetLayoutResource = R.layout.preference_widget_chevron
+                    setOnPreferenceClickListener {
+                        navigateWithAnim(SettingsRoute.License)
+                        true
+                    }
+                }
+            )
             addPreference(R.string.source_code, R.string.github_repo) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.githubRepo)))
             }

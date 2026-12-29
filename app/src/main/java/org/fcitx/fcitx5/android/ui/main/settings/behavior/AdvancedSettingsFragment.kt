@@ -107,6 +107,7 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                 this.title = getString(title)
                 this.summary = getString(summary)
                 isIconSpaceReserved = false
+                widgetLayoutResource = R.layout.preference_widget_chevron
                 setOnPreferenceClickListener {
                     navigateWithAnim(route)
                     true
