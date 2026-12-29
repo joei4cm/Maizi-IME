@@ -10,13 +10,15 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
 /**
  * 本地语音识别引擎。两档都走 sherpa-onnx 离线推理，模型按需下载，互不影响。
  *
- * - [SenseVoice]：默认。体积小、CPU 轻，覆盖中英日韩粤。
- * - [Qwen3]：Qwen3-ASR-0.6B int8。更准、语种更多，体积大约 940 MB；说完整段识别一次（不句中分段）。
+ * - [Streaming]：默认。X-ASR 流式，说话时逐字出预览，停顿后可改写尾巴。
+ * - [SenseVoice]：体积小、CPU 轻，覆盖中英日韩粤；若已下载，流式上屏后用它再校正一次。
+ * - [Qwen3]：Qwen3-ASR-0.6B int8。更准、语种更多，体积大约 940 MB；流式上屏后用它再校正一次。
  */
 enum class VoiceAsrKind(
     override val stringRes: Int,
     val approxSizeMb: Int,
 ) : ManagedPreferenceEnum {
+    Streaming(R.string.voice_asr_kind_streaming, 128),
     SenseVoice(R.string.voice_asr_kind_sensevoice, 230),
     Qwen3(R.string.voice_asr_kind_qwen3, 940),
 }

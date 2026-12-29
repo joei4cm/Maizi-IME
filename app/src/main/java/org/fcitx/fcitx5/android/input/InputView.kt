@@ -424,12 +424,19 @@ class InputView(
         ).forEach { handleFcitxEvent(it) }
     }
 
+    /** 语音联想等本地候选：不经过引擎事件通道。 */
+    fun presentLocalCandidates(data: FcitxEvent.CandidateListEvent.Data) {
+        handleFcitxEvent(FcitxEvent.CandidateListEvent(data))
+    }
+
     override fun handleFcitxEvent(it: FcitxEvent<*>) {
         when (it) {
             is FcitxEvent.CandidateListEvent -> {
+                if (service.voicePredictionsShowing && it.data.candidates.isEmpty()) return
                 broadcaster.onCandidateUpdate(it.data)
             }
             is FcitxEvent.PagedCandidateEvent -> {
+                if (service.voicePredictionsShowing && it.data.candidates.isEmpty()) return
                 broadcaster.onPagedCandidateUpdate(it.data)
             }
             is FcitxEvent.ClientPreeditEvent -> {
@@ -478,6 +485,11 @@ class InputView(
         val vh = horizontalCandidate.view.findViewHolderForAdapterPosition(position) as? CandidateViewHolder
         vh?.let {
             horizontalCandidate.prepareSelectFeedback(it.candidate.text, it.ui.text)
+        }
+        if (service.voicePredictionsShowing) {
+            val candidate = horizontalCandidate.candidateAtVisiblePosition(position) ?: return false
+            service.commitVoicePrediction(candidate.text)
+            return true
         }
         service.postFcitxJob {
             setCandidatePagingMode(horizontalCandidate.currentCandidatePagingMode())

@@ -173,13 +173,49 @@ object SoftPinyinPrefix {
     }
 
     /**
-     * Soft prior for [KeyHitResolver]: `0f` = allowed / neutral, `1f` = unlikely continuation.
+     * Soft prior for [KeyHitResolver]: `0f` = the most common legal continuation (or neutral),
+     * up to `0.25f` for a rare but legal continuation, `1f` = cannot continue any syllable.
      */
     fun nextLetterPrior(prefix: String, letter: Char): Float {
         val c = letter.lowercaseChar()
         if (c !in 'a'..'z') return 0f
-        val mask = allowedNextMask(prefix)
+        val clean = extractTail(prefix)
+        val mask = allowedNextMask(clean)
         if (mask == 0) return 0f
-        return if ((mask and (1 shl (c - 'a'))) != 0) 0f else 1f
+        if ((mask and (1 shl (c - 'a'))) == 0) return 1f
+        val counts = nextLetterCounts(clean)
+        val max = counts.maxOrNull() ?: 0
+        if (max <= 0) return 0f
+        val n = counts[c - 'a']
+        return 0.25f * (1f - n.toFloat() / max.toFloat())
+    }
+
+    /** How many reachable syllable paths continue with each letter after [prefix]. */
+    fun nextLetterCounts(prefix: String): IntArray {
+        val counts = IntArray(26)
+        val clean = extractTail(prefix)
+        if (clean.isEmpty()) return counts
+        val n = clean.length
+        val reachable = BooleanArray(n + 1)
+        reachable[0] = true
+        for (i in 0 until n) {
+            if (!reachable[i]) continue
+            val maxLen = minOf(6, n - i)
+            for (len in 1..maxLen) {
+                if (clean.substring(i, i + len) in syllables) {
+                    reachable[i + len] = true
+                }
+            }
+        }
+        for (i in 0..n) {
+            if (!reachable[i]) continue
+            val stem = clean.substring(i)
+            for (s in syllables) {
+                if (s.length > stem.length && s.startsWith(stem)) {
+                    counts[s[stem.length] - 'a']++
+                }
+            }
+        }
+        return counts
     }
 }

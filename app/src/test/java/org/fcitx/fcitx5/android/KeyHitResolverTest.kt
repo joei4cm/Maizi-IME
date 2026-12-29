@@ -152,6 +152,15 @@ class KeyHitResolverTest {
     }
 
     @Test
+    fun anchoredCenterIgnoresPriorEvenNearSweetSpot() {
+        // H center 440, width 80, anchor radius 0.22*80 ≈ 17.6. A tap at 440 stays H
+        // even when H is marked unlikely. Boundary tap at 420 stays outside the anchor.
+        val priors = floatArrayOf(0f, 1f, 0f)
+        assertEquals(1, KeyHitResolver.pick(440f, centers, widths, forgive, priors = priors))
+        assertEquals(1, KeyHitResolver.pick(448f, centers, widths, forgive, priors = priors))
+    }
+
+    @Test
     fun syllablePriorDoesNotStealClearCenterTap() {
         // Center of H (440) stays H even when prior says H is unlikely.
         val priors = floatArrayOf(0f, 1f, 0f)

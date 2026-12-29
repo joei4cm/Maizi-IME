@@ -21,6 +21,25 @@ object VoiceAsrReady {
     const val QWEN_MERGES_MIN_BYTES = 512L * 1024
     const val QWEN_TOKENIZER_CONFIG_MIN_BYTES = 1024L
 
+    const val STREAM_ENCODER_MIN_BYTES = 80L * 1024 * 1024
+    const val STREAM_DECODER_MIN_BYTES = 4L * 1024 * 1024
+    const val STREAM_JOINER_MIN_BYTES = 1L * 1024 * 1024
+    const val STREAM_TOKENS_MIN_BYTES = 1024L
+
+    fun streaming(
+        encoderBytes: Long,
+        decoderBytes: Long,
+        joinerBytes: Long,
+        tokensBytes: Long,
+        vadBytes: Long,
+    ): Boolean {
+        return encoderBytes >= STREAM_ENCODER_MIN_BYTES &&
+            decoderBytes >= STREAM_DECODER_MIN_BYTES &&
+            joinerBytes >= STREAM_JOINER_MIN_BYTES &&
+            tokensBytes >= STREAM_TOKENS_MIN_BYTES &&
+            vadBytes >= VAD_MIN_BYTES
+    }
+
     fun senseVoice(modelBytes: Long, tokensBytes: Long, vadBytes: Long): Boolean {
         return modelBytes >= SENSE_VOICE_MODEL_MIN_BYTES &&
             tokensBytes >= SENSE_VOICE_TOKENS_MIN_BYTES &&

@@ -47,6 +47,7 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.translation.TranslationChipHelper
 import org.fcitx.fcitx5.android.data.translation.TranslationCommit
+import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
 import org.fcitx.fcitx5.android.data.voice.VoiceModelManager
 import org.fcitx.fcitx5.android.input.StatusIconMapping
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.State.ClickToAttachWindow
@@ -391,7 +392,14 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             onSessionEnd = { text ->
                 // 空串 = 取消（密码框/销毁），清掉 composing；否则整段上屏（commitText 会收走 composing）
                 if (text.isEmpty()) service.currentInputConnection?.setComposingText("", 0)
-                else service.commitText(text)
+                else {
+                    service.commitText(text)
+                    val before = service.currentInputConnection
+                        ?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+                    service.showVoicePredictions(
+                        org.fcitx.fcitx5.android.data.voice.VoiceNextWord.predict(before)
+                    )
+                }
             },
             onStateChanged = { updateVoiceInputButton(it) },
             onAudioLevel = { idleUi.voiceWaveView.level = it },
@@ -411,6 +419,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 idleUi.voiceInputSlot.contentDescription =
                     context.getString(R.string.voice_input_receiving)
                 context.toast(R.string.voice_input_receiving)
+            },
+            contextBefore = {
+                service.currentInputConnection?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
             },
         )
     }
@@ -464,11 +475,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             return
         }
         when {
-            VoiceModelManager.isDownloadingSelected() ||
-                (VoiceModelManager.isDownloadInProgress() && !VoiceModelManager.isReady()) ->
+            VoiceModelManager.isDownloadInProgress() && !VoiceModelManager.isStreamingReady() ->
                 context.toast(R.string.voice_input_model_downloading)
 
-            VoiceModelManager.isReady() -> {
+            VoiceModelManager.isStreamingReady() -> {
                 voiceInputController.start()
                 if (voiceInputController.state == VoiceInputController.State.Recording) {
                     context.toast(R.string.voice_input_listening)
@@ -476,9 +486,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             }
 
             else -> {
-                val mb = VoiceModelManager.selectedKind().approxSizeMb
+                val mb = VoiceAsrKind.Streaming.approxSizeMb
                 context.toast(context.getString(R.string.voice_input_model_download_start, mb))
-                VoiceModelManager.ensureDownloaded(
+                VoiceModelManager.ensureStreamingDownloaded(
                     onSuccess = {
                         context.toast(R.string.voice_input_model_download_done)
                     },

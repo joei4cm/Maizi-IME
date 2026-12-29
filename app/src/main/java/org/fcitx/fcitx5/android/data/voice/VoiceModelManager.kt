@@ -59,6 +59,9 @@ object VoiceModelManager {
         "thieunv/sherpa-onnx-qwen3-asr-0.6B-int8/resolve/main"
     private const val VAD_HF =
         "R4kSo1997/sherpa-onnx-silero-vad-v5/resolve/main/silero_vad.onnx"
+    private const val STREAM_HF =
+        "lujihong/sherpa-onnx-asr/resolve/main/" +
+            "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
 
     private const val SENSE_VOICE_TARBALL_URL =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" +
@@ -70,6 +73,10 @@ object VoiceModelManager {
 
     private const val VAD_GITHUB_URL =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+
+    private const val STREAM_TARBALL_URL =
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" +
+            "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
 
     private const val PROGRESS_STEP_BYTES = 256L * 1024L
 
@@ -95,6 +102,12 @@ object VoiceModelManager {
     val qwenMergesFile = File(qwenTokenizerDir, "merges.txt")
     val qwenTokenizerConfigFile = File(qwenTokenizerDir, "tokenizer_config.json")
 
+    val streamDir = File(modelDir, "streaming")
+    val streamEncoderFile = File(streamDir, "encoder.int8.onnx")
+    val streamDecoderFile = File(streamDir, "decoder.onnx")
+    val streamJoinerFile = File(streamDir, "joiner.int8.onnx")
+    val streamTokensFile = File(streamDir, "tokens.txt")
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -116,6 +129,7 @@ object VoiceModelManager {
     @Keep
     private val kindChangeListener = ManagedPreference.OnChangeListener<VoiceAsrKind> { _, kind ->
         VoiceRecognizer.release()
+        VoiceStreamingRecognizer.release()
         refreshState(kind)
     }
 
@@ -136,6 +150,12 @@ object VoiceModelManager {
         return filesReady(kind)
     }
 
+    /** 打字机预览所需的流式模型。语音开始前必须就绪。 */
+    fun isStreamingReady(): Boolean {
+        ensureKindWatch()
+        return filesReady(VoiceAsrKind.Streaming)
+    }
+
     fun isDownloadingSelected(): Boolean {
         return downloadJob?.isActive == true && downloadingKind == selectedKind()
     }
@@ -149,6 +169,9 @@ object VoiceModelManager {
     /** 当前引擎已落地文件总大小（字节），设置页展示用。 */
     fun modelSizeBytes(kind: VoiceAsrKind = selectedKind()): Long {
         val asr = when (kind) {
+            VoiceAsrKind.Streaming ->
+                listOf(streamEncoderFile, streamDecoderFile, streamJoinerFile, streamTokensFile)
+                    .sumOf { if (it.exists()) it.length() else 0L }
             VoiceAsrKind.SenseVoice ->
                 listOf(modelFile, tokensFile).sumOf { if (it.exists()) it.length() else 0L }
             VoiceAsrKind.Qwen3 ->
@@ -190,6 +213,7 @@ object VoiceModelManager {
             downloadingKind = null
         }
         when (kind) {
+            VoiceAsrKind.Streaming -> streamDir.deleteRecursively()
             VoiceAsrKind.SenseVoice -> {
                 modelFile.delete()
                 tokensFile.delete()
@@ -200,18 +224,26 @@ object VoiceModelManager {
                 qwenDir.deleteRecursively()
             }
         }
-        val other = if (kind == VoiceAsrKind.SenseVoice) VoiceAsrKind.Qwen3 else VoiceAsrKind.SenseVoice
-        if (!filesReady(other)) {
+        val othersReady = VoiceAsrKind.entries.any { it != kind && filesReady(it) }
+        if (!othersReady) {
             vadFile.delete()
             File(modelDir, "silero_vad.onnx.part").delete()
         }
         VoiceRecognizer.release()
+        VoiceStreamingRecognizer.release()
         refreshState()
     }
 
     private fun filesReady(kind: VoiceAsrKind): Boolean {
         val vad = vadFile.length()
         return when (kind) {
+            VoiceAsrKind.Streaming -> VoiceAsrReady.streaming(
+                streamEncoderFile.length(),
+                streamDecoderFile.length(),
+                streamJoinerFile.length(),
+                streamTokensFile.length(),
+                vad,
+            )
             VoiceAsrKind.SenseVoice -> VoiceAsrReady.senseVoice(
                 modelFile.length(), tokensFile.length(), vad
             )
@@ -269,6 +301,7 @@ object VoiceModelManager {
                     emitProgress(kind, done, if (total > 0) total else expectedBytes(kind))
                 }
                 when (kind) {
+                    VoiceAsrKind.Streaming -> downloadStreaming(kind)
                     VoiceAsrKind.SenseVoice -> downloadSenseVoice(kind)
                     VoiceAsrKind.Qwen3 -> downloadQwen3(kind)
                 }
@@ -306,6 +339,11 @@ object VoiceModelManager {
 
     private fun existingAsrBytes(kind: VoiceAsrKind): Long {
         return when (kind) {
+            VoiceAsrKind.Streaming ->
+                sizedOrZero(streamEncoderFile, VoiceAsrReady.STREAM_ENCODER_MIN_BYTES) +
+                    sizedOrZero(streamDecoderFile, VoiceAsrReady.STREAM_DECODER_MIN_BYTES) +
+                    sizedOrZero(streamJoinerFile, VoiceAsrReady.STREAM_JOINER_MIN_BYTES) +
+                    sizedOrZero(streamTokensFile, VoiceAsrReady.STREAM_TOKENS_MIN_BYTES)
             VoiceAsrKind.SenseVoice ->
                 sizedOrZero(modelFile, VoiceAsrReady.SENSE_VOICE_MODEL_MIN_BYTES) +
                     sizedOrZero(tokensFile, VoiceAsrReady.SENSE_VOICE_TOKENS_MIN_BYTES)
@@ -347,6 +385,105 @@ object VoiceModelManager {
             }
         }
         throw lastError ?: IOException("no download source for ${dest.name}")
+    }
+
+    /**
+     * 语音打字机依赖流式模型。当前引擎不是流式、但流式文件还没下时，单独补下，
+     * 不改设置页上当前引擎的就绪状态。
+     */
+    @Synchronized
+    fun ensureStreamingDownloaded(onSuccess: (() -> Unit)? = null, onFailure: ((String) -> Unit)? = null) {
+        if (filesReady(VoiceAsrKind.Streaming)) {
+            onSuccess?.let { mainHandler.post(it) }
+            return
+        }
+        if (downloadJob?.isActive == true) return
+        downloadJob = scope.launch {
+            downloadingKind = VoiceAsrKind.Streaming
+            try {
+                downloadFirst(
+                    hfFiles(VAD_HF) + githubMirrors(VAD_GITHUB_URL),
+                    vadFile,
+                    VoiceAsrReady.VAD_MIN_BYTES,
+                )
+                downloadStreaming(VoiceAsrKind.Streaming)
+                if (!filesReady(VoiceAsrKind.Streaming)) throw IOException("流式模型文件缺失")
+                refreshState()
+                onSuccess?.let { mainHandler.post(it) }
+            } catch (e: Exception) {
+                Timber.e(e, "streaming voice model download failed")
+                onFailure?.let { cb -> mainHandler.post { cb(e.message ?: "download failed") } }
+            } finally {
+                downloadingKind = null
+            }
+        }
+    }
+
+    private fun downloadStreaming(kind: VoiceAsrKind) {
+        if (filesReady(VoiceAsrKind.Streaming)) return
+        streamDir.mkdirs()
+        val urls = hfFiles(STREAM_HF) + githubMirrors(STREAM_TARBALL_URL)
+        var last: Exception? = null
+        for (url in urls) {
+            try {
+                downloadStreamingTarballFrom(kind, url)
+                return
+            } catch (e: Exception) {
+                Timber.w(e, "streaming tarball failed: $url")
+                last = e
+                streamDir.listFiles()?.forEach { if (it.name.endsWith(".part")) it.delete() }
+            }
+        }
+        throw last ?: IOException("streaming tarball failed")
+    }
+
+    private fun downloadStreamingTarballFrom(kind: VoiceAsrKind, url: String) {
+        streamDir.mkdirs()
+        val partEncoder = File(streamDir, "encoder.int8.onnx.part")
+        val partDecoder = File(streamDir, "decoder.onnx.part")
+        val partJoiner = File(streamDir, "joiner.int8.onnx.part")
+        val partTokens = File(streamDir, "tokens.txt.part")
+        listOf(partEncoder, partDecoder, partJoiner, partTokens).forEach { it.delete() }
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: $url")
+            val body = resp.body ?: throw IOException("empty response body")
+            val total = body.contentLength().takeIf { it > 0 } ?: expectedBytes(kind)
+            val counted = CountingInputStream(body.byteStream()) { done ->
+                emitProgress(kind, done, total)
+            }
+            BZip2CompressorInputStream(counted).use { bz2 ->
+                TarArchiveInputStream(bz2).use { tar ->
+                    var entry = tar.nextEntry
+                    while (entry != null) {
+                        val name = entry.name?.replace('\\', '/')
+                        if (!entry.isDirectory && name != null) {
+                            when {
+                                name.endsWith("encoder.int8.onnx") -> copyToFile(tar, partEncoder)
+                                name.endsWith("decoder.onnx") -> copyToFile(tar, partDecoder)
+                                name.endsWith("joiner.int8.onnx") -> copyToFile(tar, partJoiner)
+                                name.endsWith("tokens.txt") -> copyToFile(tar, partTokens)
+                            }
+                        }
+                        entry = tar.nextEntry
+                    }
+                }
+            }
+        }
+        val extracted = listOf(
+            partEncoder to VoiceAsrReady.STREAM_ENCODER_MIN_BYTES,
+            partDecoder to VoiceAsrReady.STREAM_DECODER_MIN_BYTES,
+            partJoiner to VoiceAsrReady.STREAM_JOINER_MIN_BYTES,
+            partTokens to VoiceAsrReady.STREAM_TOKENS_MIN_BYTES,
+        )
+        if (extracted.any { it.first.length() < it.second }) {
+            extracted.forEach { it.first.delete() }
+            throw IOException("streaming archive missing required files")
+        }
+        renameOrThrow(partEncoder, streamEncoderFile)
+        renameOrThrow(partDecoder, streamDecoderFile)
+        renameOrThrow(partJoiner, streamJoinerFile)
+        renameOrThrow(partTokens, streamTokensFile)
     }
 
     private fun downloadSenseVoice(kind: VoiceAsrKind) {

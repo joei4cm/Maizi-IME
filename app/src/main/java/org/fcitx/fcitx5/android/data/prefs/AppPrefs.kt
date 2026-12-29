@@ -93,7 +93,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 R.string.local_voice_input_summary
             )
         val voiceAsrKind = enumList(
-            R.string.voice_asr_kind, "voice_asr_kind", VoiceAsrKind.SenseVoice
+            R.string.voice_asr_kind, "voice_asr_kind", VoiceAsrKind.Streaming
         ) { builtInVoiceInput.getValue() }
         val voiceAutoStop =
             switch(

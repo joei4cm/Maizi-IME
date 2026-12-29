@@ -79,6 +79,7 @@ class VoiceAsrTranscriptTest {
 
     @Test
     fun kindSizesMatchDownloadCopy() {
+        assertEquals(128, VoiceAsrKind.Streaming.approxSizeMb)
         assertEquals(230, VoiceAsrKind.SenseVoice.approxSizeMb)
         assertEquals(940, VoiceAsrKind.Qwen3.approxSizeMb)
     }

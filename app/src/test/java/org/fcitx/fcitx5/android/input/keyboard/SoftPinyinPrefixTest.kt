@@ -27,17 +27,22 @@ class SoftPinyinPrefixTest {
     @Test
     fun nextLetterAfterShAllowsBothUAndI() {
         // Regression: "shu" must never be biased away from 'u' toward 'i'.
-        assertEquals(0f, SoftPinyinPrefix.nextLetterPrior("sh", 'u'), 0f)
-        assertEquals(0f, SoftPinyinPrefix.nextLetterPrior("sh", 'i'), 0f)
-        assertEquals(0f, SoftPinyinPrefix.nextLetterPrior("sh", 'a'), 0f)
+        assertTrue(SoftPinyinPrefix.nextLetterPrior("sh", 'u') < 0.25f)
+        assertTrue(SoftPinyinPrefix.nextLetterPrior("sh", 'i') < 0.25f)
+        assertTrue(SoftPinyinPrefix.nextLetterPrior("sh", 'a') < 0.25f)
         assertEquals(1f, SoftPinyinPrefix.nextLetterPrior("sh", 'p'), 0f)
+        // 合法续写里出现次数最多的那个先验为 0，稀有续写略大于 0。
+        val counts = SoftPinyinPrefix.nextLetterCounts("sh")
+        val best = ('a'..'z').maxByOrNull { counts[it - 'a'] }!!
+        assertEquals(0f, SoftPinyinPrefix.nextLetterPrior("sh", best), 0f)
     }
 
     @Test
     fun nextLetterAfterWoAllowsContinuousMultiWordTyping() {
         // Regression: "wo" followed by any initial ("woshi", "women", "woxiang") must be allowed.
         for (c in listOf('s', 'm', 'x', 'd', 'q', 'n', 'h', 'z', 'c', 'b')) {
-            assertEquals("wo+$c should be allowed", 0f, SoftPinyinPrefix.nextLetterPrior("wo", c), 0f)
+            assertTrue("wo+$c should stay a legal continuation", SoftPinyinPrefix.isNextLetterAllowed("wo", c))
+            assertTrue("wo+$c prior", SoftPinyinPrefix.nextLetterPrior("wo", c) < 0.25f)
         }
     }
 
@@ -49,7 +54,7 @@ class SoftPinyinPrefixTest {
         assertFalse(SoftPinyinPrefix.isNextLetterAllowed("zh", 'p'))
         assertFalse(SoftPinyinPrefix.isNextLetterAllowed("zh", 'b'))
         assertEquals(1f, SoftPinyinPrefix.nextLetterPrior("zh", 'p'), 0f)
-        assertEquals(0f, SoftPinyinPrefix.nextLetterPrior("zh", 'o'), 0f)
+        assertTrue(SoftPinyinPrefix.nextLetterPrior("zh", 'o') < 0.25f)
     }
 
     @Test
