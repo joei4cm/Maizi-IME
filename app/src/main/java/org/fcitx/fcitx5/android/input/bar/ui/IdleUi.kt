@@ -86,11 +86,8 @@ class IdleUi(
         rotation = menuButtonRotation
     }
 
-    /** Gboard 风格空闲条：设置 / 主题 / 语音等入口。 */
+    /** 空闲条：功能 / 表情 / 剪贴板 / 光标 / 语音 / 收起。 */
     val softToolbar = SoftToolbarUi(ctx, theme)
-
-    /** 兼容旧引用：设置齿轮挂在 SoftToolbar 上。 */
-    val settingsButton get() = softToolbar.settingsButton
 
     val keyboardToggleButton = ToolButton(ctx, R.drawable.ic_baseline_keyboard_24, theme)
 
