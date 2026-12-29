@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_debug">Maizi IME (Jyutping Plugin | Debug)</string>
-    <string name="app_name_release">Maizi IME (Jyutping Plugin)</string>
+    <string name="app_name_debug">MZ IME (Jyutping Plugin | Debug)</string>
+    <string name="app_name_release">MZ IME (Jyutping Plugin)</string>
     <string name="description">Jyutping (Cantonese input method) engine support for Fcitx5</string>
 </resources>

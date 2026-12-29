@@ -1,1 +1,1 @@
-Fcitx5 (Anthy Plugin)
+MZ IME (Anthy Plugin)

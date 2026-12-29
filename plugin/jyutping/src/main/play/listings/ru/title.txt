@@ -1,1 +1,1 @@
-Fcitx5 (плагин Jyutping)
+MZ IME (плагин Jyutping)

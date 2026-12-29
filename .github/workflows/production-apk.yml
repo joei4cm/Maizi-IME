@@ -162,7 +162,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.version }}
-          name: TapFeet ${{ steps.ver.outputs.version }}
+          name: 麦子输入法 ${{ steps.ver.outputs.version }}
           prerelease: false
           make_latest: true
           target_commitish: ${{ github.sha }}

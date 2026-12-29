@@ -1,1 +1,1 @@
-Fcitx5 (плагин RIME)
+MZ IME (плагин RIME)

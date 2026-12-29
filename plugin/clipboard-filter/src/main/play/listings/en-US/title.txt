@@ -1,1 +1,1 @@
-Fcitx5 (Clipboard Filter Plugin)
+MZ IME (Clipboard Filter Plugin)

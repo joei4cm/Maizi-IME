@@ -1,36 +1,35 @@
-
-<img width="280" height="280" alt="麦子" src="docs/maizi-icon.png" />
+<img width="280" height="280" alt="麦子输入法" src="docs/maizi-icon.png" />
 
 # 麦子输入法
 
-> 麦子输入法从 [大脚输入法（TapFeet）](https://github.com/izilooong/TapFeet) 分出来继续做。大脚输入法基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发，**一套 APK 同时支持实体全键盘手机和普通全触摸安卓手机**。   
+英文名 **MZ IME**。中文界面显示「麦子输入法」，其他语言显示「MZ IME」。桌面图标是麦穗。
 
-> 原项目将 [Fcitx5](https://github.com/fcitx/fcitx5) 输入法框架及各类引擎移植到 Android 平台，本仓库在此基础上针对实体键盘做了深度优化，并提供屏幕全键盘 / 九键（中英）。
-> 
-> 诞生于 Q25（BlackBerry Classic Q20 复刻机）的适配需求，现已支持 **Unihertz Titan 2 / Titan 2 Elite**、**BlackBerry KEY 系列**，以及任意全触摸 Android 手机。实体键盘机首次安装会按机型自动套用对应键盘预设。 
+> 麦子输入法从 [大脚输入法（TapFeet）](https://github.com/izilooong/TapFeet) 分出来继续做。大脚输入法基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发。本仓库的安装包 ID 仍是 `tapfeet.ime`，这样已经装上的用户可以继续覆盖更新。
 
----
-
-## 📲 下载与安装
-
->  [下载](https://github.com/izilooong/TapFeet/releases/tag/v1.0.2-05)
+> 一套 APK 同时支持实体全键盘手机和普通全触摸安卓手机。实体键盘机首次安装会按机型自动套用对应键盘预设。
 
 ---
 
-## 📱 适配设备
+## 下载与安装
+
+从本仓库的 [GitHub Releases](https://github.com/joei4cm/TapFeet/releases/latest) 下载最新 APK。应用内「检查更新」也查这里。
+
+---
+
+## 适配设备
 
 | 设备系列 | 代表型号 | 适配状态 |
 | --- | --- | --- |
-| **Q25** | Q25 (BlackBerry Classic 复刻) | ✅ 深度适配 |
-| **Unihertz Titan 系列** | Titan 2 / Titan 2 Elite / Titan Slim / Titan Pocket | ✅ 已适配 |
-| **BlackBerry KEY 系列** | KEYone / KEY2 / KEY2 LE | ✅ 已适配 |
-| **普通全触摸安卓** | 任意无实体键盘的手机 / 平板 | ✅ 屏幕 26 键 / 九键 |
+| **Q25** | Q25 (BlackBerry Classic 复刻) | 深度适配 |
+| **Unihertz Titan 系列** | Titan 2 / Titan 2 Elite / Titan Slim / Titan Pocket | 已适配 |
+| **BlackBerry KEY 系列** | KEYone / KEY2 / KEY2 LE | 已适配 |
+| **普通全触摸安卓** | 任意无实体键盘的手机 / 平板 | 屏幕 26 键 / 九键 |
 
-> 实体 QWERTY 机与普通触摸机共用同一 APK。以上为已实测的物理键盘型号；触摸机用默认屏幕键盘即可，其他设备欢迎 [提交反馈](https://github.com/izilooong/TapFeet/issues)。
+实体 QWERTY 机与普通触摸机共用同一 APK。其他设备欢迎到 [Issues](https://github.com/joei4cm/TapFeet/issues) 反馈。
 
 ---
 
-## 📱 屏幕键盘（触摸机 / 收起实体键盘时）
+## 屏幕键盘（触摸机 / 收起实体键盘时）
 
 默认 26 键全键盘；长按左下角 **?123**（键上标注 9键）切九键，九键上 **26键** 切回来。「设置 → 键盘 → 屏幕键盘」会记住上次布局。数字/符号页的 **ABC** 回到当前选中的那种。
 
@@ -41,28 +40,29 @@
 
 双拼、五笔请用 26 键。实体键盘机若只想用物理键：点顶栏键盘按钮收起屏幕键盘，或把「候选窗口 → 显示模式」设为「根据输入设备而定」。
 
+26 键点在键心附近仍出该键。点偏到键缝时，会记下旁边那个键：整串拼不成拼音就改打备选；两串都能拼成拼音时，候选会把两种读法排在一起。有候选时，在字母键上滑可以把对应候选送上屏，左右滑翻页。
+
 ---
 
-## ⌨️ 物理键盘专项适配
+## 物理键盘专项适配
 
 以下特性在所有支持的物理键盘设备上均可使用，部分特性源于 Q25 的深度定制需求。
 
 ### 巨硬模式（物理键盘选字）
 
-物理键盘底排功能键直接映射候选词位置，无需触摸屏幕即可完成选词——这就是「巨硬模式」，可在「选项 → 物理键盘」中开关。开启后启用一系列物理键盘优先的行为策略，关闭后恢复默认逻辑。
+物理键盘底排功能键直接映射候选词位置，无需触摸屏幕即可完成选词。可在「选项 → 物理键盘」中开关。
 
-- **Q25 / BlackBerry KEY**：5 大金刚键（⬆️ 0️⃣ 🈳 sym ⬆️）对应候选词 1~5
+- **Q25 / BlackBerry KEY**：5 大金刚键（左 Shift、0、空格、Sym、右 Shift）对应候选词 1~5
 - **Unihertz Titan 2**：顶部导航键 + 空格键快捷选词
-- **Unihertz Titan 2 Elite**：巨硬居中（4-2-1-3-5）为 Alt / 左Shift / 空格 / Fn / 右Shift。轻按 **Sym** 打开符号窗口（按住 SYM + 字母仍是开关快捷键）。候选翻页用键盘触摸面左右滑。不占用返回键。Home / 多任务仍是系统键，IME 收不到。键盘触摸面：**上滑选中文、下滑上屏拼音/英文、双指左右滑切换拼音和英文**。
+- **Unihertz Titan 2 Elite**：巨硬居中为 Alt / 左 Shift / 空格 / Fn / 右 Shift。轻按 **Sym** 打开符号窗口。候选翻页用键盘触摸面左右滑。键盘触摸面：上滑选中文、下滑上屏拼音/英文、双指左右滑切换拼音和英文。
 
-首次安装会按 `Build` 机型（以及键盘触摸面）自动套用预设；仍可在「选项 → 物理键盘 → 键盘布局预设」里改。
+首次安装会按机型（以及键盘触摸面）自动套用预设；仍可在「选项 → 物理键盘 → 键盘布局预设」里改。
 
 ### Alt + 数字组合键选词
 
-还原 BlackBerry 经典操作逻辑 —— 按住 Alt 或双击锁定 Alt，物理数字键（1~5）直接选词，空格键快速上屏。
+按住 Alt 或双击锁定 Alt，物理数字键（1~5）直接选词，空格键快速上屏。
 
-<img width="680" height="150" alt="image" src="https://github.com/user-attachments/assets/a27f825e-9000-4deb-adbc-e7a055097ab6" />
-
+<img width="680" height="150" alt="Alt 数字选词" src="https://github.com/user-attachments/assets/a27f825e-9000-4deb-adbc-e7a055097ab6" />
 
 ### 物理键盘布局切换
 
@@ -71,8 +71,7 @@
 1. 进入 **选项 → 物理键盘**
 2. 选择 **键盘布局预设**，切换为对应的实体键盘布局
 
-<img width="480" height="480" alt="image" src="https://github.com/user-attachments/assets/59bfdde9-cb5a-4b23-b4e4-023fc34349c3" />
-
+<img width="480" height="480" alt="键盘布局预设" src="https://github.com/user-attachments/assets/59bfdde9-cb5a-4b23-b4e4-023fc34349c3" />
 
 ### 快捷输入法切换
 
@@ -82,177 +81,90 @@
 | **Shift + 空格** | 弹出输入法选择面板 |
 | **Shift**（拼音模式下） | 切换中/英文输入 |
 
-> 状态栏会实时显示当前输入法，切换时一目了然。
-
 ### Alt 锁定
 
-双击左 Alt 键锁定 Alt 状态，锁定后后续按键自动附加 Alt 修饰符，模拟 BlackBerry Classic 的 Alt 锁定体验。再次按 Alt / Space / Enter 即可解锁。
-
-- **Alt 双击锁定开关**：可在「选项 → 物理键盘」中独立开启或关闭此功能
-- **Alt 锁定触发键可配置**：支持自定义触发 Alt 锁定的物理按键
-- 锁定状态会在状态栏实时显示
+双击左 Alt 键锁定 Alt 状态，锁定后后续按键自动附加 Alt 修饰符。再次按 Alt / Space / Enter 即可解锁。可在「选项 → 物理键盘」中开关，触发键也可改。
 
 ### 按键测试页面
 
-内置按键测试工具，进入「选项 → 物理键盘 → 按键测试」可检测物理按键的扫描码、修饰键状态，辅助排查按键映射问题。
-
-> **项目保持与原项目主线同步更新**，如有特定设备按键映射或 UI 布局的进一步调整需求，欢迎提交 [Issue](https://github.com/izilooong/TapFeet/issues) 或 Pull Request。
+「选项 → 物理键盘 → 按键测试」可检测物理按键的扫描码和修饰键状态。
 
 ---
 
-## 🎨 候选栏个性化
+## 候选栏
 
 | 设置项 | 说明 |
 | --- | --- |
-| **候选栏序号** | 可选择隐藏候选词前序号，获得更简洁的视觉 |
+| **候选栏序号** | 可选择隐藏候选词前序号 |
 | **编码提示** | 候选旁显示拼音/编码（默认开） |
-| **候选字字体大小 / 导入字体 / 加粗 / 字距** | 自由调节候选显示，可导入 TTF/OTF |
-| **选字动画** | 选词时的视觉反馈动画，可在选项中关闭 |
-| **候选栏排列顺序** | 支持切换候选词的排列方向，左→右 / 右→左 自由选择 |
-| **隐藏状态栏** | 空闲时收起顶栏，出候选再显示。快捷键 Sym+B / 右Shift+B |
+| **候选字字体大小 / 导入字体 / 加粗 / 字距** | 可导入 TTF/OTF |
+| **选字动画** | 选词时的视觉反馈，可关闭 |
+| **候选栏排列顺序** | 左→右 / 右→左 |
+| **隐藏状态栏** | 空闲时收起顶栏，出候选再显示 |
 | **V 模式** | `v` + 数字/运算符：日期、中文数字、迷你计算 |
 | **通讯录词库** | 把联系人中文名写成拼音词（需权限，可关） |
 
+空闲顶栏从左到右是功能、表情、剪贴板、光标、语音、收起。设置和主题在功能里。
+
 ---
 
-## 📖 原项目功能概览
-
-### 支持的语言及输入法
+## 支持的语言
 
 - 英语（含拼写检查）
-- 中文：拼音、双拼、五笔、仓颉、自定义码表（基于 fcitx5-chinese-addons）
-  - 注音（通过 Chewing 插件）
-  - 粤拼（通过 Jyutping 插件，基于 libime-jyutping）
-- 越南语（通过 UniKey 插件，支持 Telex、VNI、VIQR）
-- 日语（通过 Anthy 插件）
-- 韩语（通过 Hangul 插件）
-- 僧伽罗语（通过 Sayura 插件）
-- 泰语（通过 Thai 插件）
-- 通用输入法（通过 RIME 插件，支持导入自定义方案）
+- 中文：拼音、双拼、五笔、仓颉、自定义码表
+  - 注音（Chewing 插件）
+  - 粤拼（Jyutping 插件）
+- 越南语（UniKey 插件）
+- 日语（Anthy 插件）
+- 韩语（Hangul 插件）
+- 僧伽罗语（Sayura 插件）
+- 泰语（Thai 插件）
+- 通用输入法（RIME 插件）
 
-### 已实现功能
+中州韵引擎已内置。雾凇、白霜、薄荷方案可在「设置 → 中文拼音引擎」里下载。
 
-- 虚拟键盘（布局暂不支持自定义）
-- 可展开的候选词视图
-- 剪贴板管理（仅支持纯文本）
-- 主题系统（自定义配色、背景图片、Android 12+ 动态取色）
-- 按键弹出预览
-- 长按弹出符号快捷输入
-- 符号与 Emoji 选择器
-- 插件系统（支持从其他 APK 加载输入法插件）
-- 物理键盘连接时显示悬浮候选面板
+---
 
-
-
-
-## 🔧 构建与运行
+## 构建与运行
 
 ### 环境依赖
 
 - Android SDK Platform & Build-Tools 35
-- Android NDK (Side by side) 25 & CMake 3.22.1（可通过 Android Studio SDK Manager 或 sdkmanager 安装）
-- [KDE/extra-cmake-modules](https://github.com/KDE/extra-cmake-modules)
-- GNU Gettext >= 0.20（需要 `msgfmt` 命令）
+- Android NDK 25 与 CMake 3.22.1
+- [extra-cmake-modules](https://github.com/KDE/extra-cmake-modules)
+- GNU Gettext（需要 `msgfmt`）
 
-### Windows 用户前置步骤
-
-<details>
-<summary>点击展开 Windows 特定配置</summary>
-
-- 开启 [Windows 开发者模式](https://learn.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development)（允许创建符号链接）
-- 为 Git 启用符号链接支持：
-  ```shell
-  git config --global core.symlinks true
-  ```
-</details>
-
-### 克隆与子模块初始化
+Windows 需要开启开发者模式，并执行 `git config --global core.symlinks true`。
 
 ```shell
-git clone https://github.com/izilooong/TapFeet
+git clone https://github.com/joei4cm/TapFeet
 cd TapFeet
 git submodule update --init --recursive
+./gradlew assembleDebug
 ```
 
-### 安装编译工具
-
-```shell
-# Arch Linux
-sudo pacman -S extra-cmake-modules
-
-# Debian/Ubuntu
-sudo apt install extra-cmake-modules gettext
-
-# macOS
-brew install extra-cmake-modules gettext
-
-# Windows (MSYS2 UCRT64 环境)
-pacman -S mingw-w64-ucrt-x86_64-extra-cmake-modules mingw-w64-ucrt-x86_64-gettext
-# 然后将 C:\msys64\ucrt64\bin 添加到 PATH
-```
-
-Android SDK 平台、Build-Tools、NDK 和 CMake 请通过 Android Studio 的 SDK Manager 安装（版本号请参考 Versions.kt）。
+仓库名目前仍是 `TapFeet`，之后会改成 `mz-ime`。改名之前用上面的地址；改名之后旧地址会跳转。
 
 ---
 
-## ❓ 常见问题
-
-### Android Studio 索引耗时过长 / 内存占用高
-
-在项目文件树中，右键 `lib/fcitx5/src/main/cpp/prebuilt` 目录 → Mark Directory as → Excluded，然后重启 IDE。
-
-### Gradle 错误：No variants found for ':app' 或 [CXX1210] ... No compatible library found
-
-检查是否设置了 `_JAVA_OPTIONS` 或 `JAVA_TOOL_OPTIONS` 环境变量，如有则清除（包括 Android Studio 启动脚本中的设置），某些 Gradle 插件会将 stderr 输出视为错误并中止构建。
+## 常见问题
 
 ### Q25 长按 Alt 触发系统级 Alt 锁定
 
-在 **Q25**（BlackBerry 复刻机）上，**长按物理 Alt 键**会触发设备固件 / 系统层的 Alt"粘滞锁定"（sticky lock）。锁定后，后续按键会被持续附加 Alt 修饰符，导致按字母键输入的是符号而非字母。
-
-该锁定发生在 **Android 系统 / 键盘固件层**，位于输入法（IME）的事件上游，因此：
-
-- TapFeet **无法检测**，也无法在应用层直接清除该锁定状态；
-- 它与 TapFeet 自身的「双击左 Alt 锁定 Alt」功能（见上方 *Alt + 数字组合键选词*）是**两套互不相关的机制**，互不影响。
-
-**解除方式**：在 Q25 上再次按下 **空格键（Space）** 即可释放系统的 Alt 锁定。
+在 Q25 上，长按物理 Alt 会触发系统层的 Alt 粘滞锁定。这发生在输入法收到按键之前，麦子输入法检测不到。再按一次空格即可解除。它和输入法自己的「双击左 Alt 锁定」不是同一件事。
 
 ---
 
-## 🌿 Nix 环境支持
+## 许可证
 
-开发环境中已包含合适的 Android SDK 与 NDK。在 Nix 环境下，gradlew 可直接使用。如需安装到手机，执行：
+本项目继承 LGPL-2.1-or-later，详见根目录 LICENSE。
 
-```shell
-./gradlew installDebug
-```
+内置字体为 Noto Sans SC 与遍黑体扩展区回退，均为 SIL Open Font License 1.1，文件在 `app/src/main/assets/fonts/`。
 
-若使用 Android Studio，请将项目 SDK 路径指向 `$ANDROID_SDK_ROOT`。如 Android Studio 自动生成了错误的 `local.properties`，请手动将 `sdk.dir` 修正为正确的 SDK 路径。
-
----
-
-## 📄 许可证
-
-本项目继承原项目的 LGPL-2.1 许可证，详见根目录下的 LICENSE 文件。
-
-内置候选/按键字体为 [Noto Sans SC](https://github.com/notofonts/noto-cjk)（常用简体）+ [遍黑体](https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project) 扩展区回退（Ext B–I 生僻字），均为 SIL Open Font License 1.1，文件与许可证在 `app/src/main/assets/fonts/`。
-
-根据 LGPL-2.1 的要求：
-
-- 若对本项目核心库代码进行了修改，修改部分必须以相同的 LGPL-2.1 许可证公开。
-- 若仅将本项目作为动态链接库使用（未修改库本身），您的专有代码可保持闭源，但需在文档中声明使用了 LGPL 库，并附上许可证副本。
-
----
-
-## 📄 隐私策略
+## 隐私
 
 麦子输入法不要求联网权限，也不收集任何个人信息。
 
 ---
 
-## 🙏 致谢
-
-本项目的所有基础能力均源自 Fcitx5 官方团队的卓越工作。感谢他们为开源输入法社区所做的贡献。
-
----
-
-维护者：izilooong · 适配目标：Android 物理全键盘手机
+本仓库从大脚输入法（TapFeet）分出。基础输入能力来自 Fcitx5 与 fcitx5-android。

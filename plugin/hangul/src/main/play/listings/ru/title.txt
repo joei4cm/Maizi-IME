@@ -1,1 +1,1 @@
-Fcitx5 (плагин Hangul)
+MZ IME (плагин Hangul)

@@ -1,1 +1,1 @@
-Fcitx5 (плагин Anthy)
+MZ IME (плагин Anthy)

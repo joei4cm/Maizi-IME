@@ -1,1 +1,1 @@
-Fcitx5 (Jyutping Plugin)
+MZ IME (Jyutping Plugin)

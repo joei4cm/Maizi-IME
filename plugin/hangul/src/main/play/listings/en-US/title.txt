@@ -1,1 +1,1 @@
-Fcitx5 (Hangul Plugin)
+MZ IME (Hangul Plugin)

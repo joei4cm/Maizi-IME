@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_debug">Maizi IME (Anthy Plugin | Debug)</string>
-    <string name="app_name_release">Maizi IME (Anthy Plugin)</string>
+    <string name="app_name_debug">MZ IME (Anthy Plugin | Debug)</string>
+    <string name="app_name_release">MZ IME (Anthy Plugin)</string>
     <string name="description">Anthy (Japanese input method) engine support for Fcitx5</string>
 </resources>

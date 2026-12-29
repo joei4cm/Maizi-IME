@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_debug">Maizi IME (Sayura Plugin | Debug)</string>
-    <string name="app_name_release">Maizi IME (Sayura Plugin)</string>
+    <string name="app_name_debug">MZ IME (Sayura Plugin | Debug)</string>
+    <string name="app_name_release">MZ IME (Sayura Plugin)</string>
     <string name="description">Sayura (Sinhala input method) engine support for Fcitx5</string>
 </resources>
