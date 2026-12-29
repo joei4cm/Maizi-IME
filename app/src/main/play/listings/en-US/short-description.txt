@@ -1,1 +1,1 @@
-Maizi IME, a Chinese input method for physical keyboards and touch screens
+MZ IME, a Chinese input method for physical keyboards and touch screens

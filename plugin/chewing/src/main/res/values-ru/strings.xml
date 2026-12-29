@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_debug">Maizi IME (плагин Chewing | Отладка)</string>
-    <string name="app_name_release">Maizi IME (плагин Chewing)</string>
+    <string name="app_name_debug">MZ IME (плагин Chewing | Отладка)</string>
+    <string name="app_name_release">MZ IME (плагин Chewing)</string>
     <string name="description">Поддержка движка Chewing (метод ввода Zhuyin/Bopomofo) для Fcitx5</string>
 </resources>

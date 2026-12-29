@@ -2,7 +2,7 @@
 
 # 麦子输入法
 
-英文名 **Maizi IME**。中文界面显示「麦子输入法」，其他语言显示「Maizi IME」。桌面图标是麦穗。
+英文名 **MZ IME**。中文界面显示「麦子输入法」，其他语言显示「MZ IME」。桌面图标是麦穗。
 
 > 麦子输入法从 [大脚输入法（TapFeet）](https://github.com/izilooong/TapFeet) 分出来继续做。大脚输入法基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 二次开发。本仓库的安装包 ID 仍是 `tapfeet.ime`，这样已经装上的用户可以继续覆盖更新。
 
@@ -143,7 +143,7 @@ git submodule update --init --recursive
 ./gradlew assembleDebug
 ```
 
-仓库名目前仍是 `TapFeet`。改名之后，把上面的地址换成新仓库即可；旧地址会跳转。
+仓库名目前仍是 `TapFeet`，之后会改成 `mz-ime`。改名之前用上面的地址；改名之后旧地址会跳转。
 
 ---
 

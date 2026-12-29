@@ -1,1 +1,1 @@
-Maizi IME (Clipboard Filter Plugin)
+MZ IME (Clipboard Filter Plugin)

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_debug">Maizi IME (плагин Anthy | Отладка)</string>
-    <string name="app_name_release">Maizi IME (плагин Anthy)</string>
+    <string name="app_name_debug">MZ IME (плагин Anthy | Отладка)</string>
+    <string name="app_name_release">MZ IME (плагин Anthy)</string>
     <string name="description">Поддержка движка Anthy (японский метод ввода) для Fcitx5</string>
 </resources>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_debug">Maizi IME (Unikey Plugin | Debug)</string>
-    <string name="app_name_release">Maizi IME (Unikey Plugin)</string>
+    <string name="app_name_debug">MZ IME (Unikey Plugin | Debug)</string>
+    <string name="app_name_release">MZ IME (Unikey Plugin)</string>
     <string name="description">Unikey (Vietnamese input method) engine support for Fcitx5</string>
 </resources>

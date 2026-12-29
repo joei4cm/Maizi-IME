@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_debug">Maizi IME (Thai Plugin | Debug)</string>
-    <string name="app_name_release">Maizi IME (Thai Plugin)</string>
+    <string name="app_name_debug">MZ IME (Thai Plugin | Debug)</string>
+    <string name="app_name_release">MZ IME (Thai Plugin)</string>
     <string name="description">Thai input method for Fcitx5</string>
 </resources>

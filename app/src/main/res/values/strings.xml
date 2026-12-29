@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_release">Maizi IME</string>
-    <string name="app_name_debug">Maizi IME (Debug)</string>
+    <string name="app_name_release">MZ IME</string>
+    <string name="app_name_debug">MZ IME (Debug)</string>
     <string name="app_display_name">App display name</string>
     <string name="app_display_name_summary">Change the name shown under the home-screen icon.</string>
     <string name="app_display_name_unlocked_toast">Unlocked: you can now rename the input method under Settings → App display name.</string>
-    <string name="app_name_alias_tapfeet">Maizi</string>
-    <string name="app_name_alias_happy">Happy Maizi IME</string>
+    <string name="app_name_alias_tapfeet">MZ</string>
+    <string name="app_name_alias_happy">Happy MZ IME</string>
     <string name="app_name_alias_im">输入法</string>
     <string name="app_name_alias_bb">黑莓输入法</string>
     <string name="app_name_alias_zilong">子龍输入法</string>
@@ -429,7 +429,7 @@
     <string name="v_mode_summary">Type v then digits or + - * / for dates, Chinese numerals, and a mini calculator.</string>
     <string name="contacts_dictionary">Contacts dictionary</string>
     <string name="contacts_dictionary_summary">Add contact names as pinyin words. Needs Contacts permission.</string>
-    <string name="contacts_dictionary_permission">Maizi IME wants to read contact names so you can type them in pinyin. Names stay on this device.</string>
+    <string name="contacts_dictionary_permission">MZ IME wants to read contact names so you can type them in pinyin. Names stay on this device.</string>
     <string name="candidate_font_bold">Bold candidate text</string>
     <string name="candidate_letter_spacing">Candidate letter spacing</string>
     <string name="candidate_font_status">Current candidate font</string>
@@ -733,9 +733,9 @@
     <string name="update_check_failed">Failed to check for updates</string>
     <string name="network_unavailable">Network unavailable</string>
     <string name="grant_install_permission">Please allow this app to install packages to update.</string>
-    <string name="install_permission_denied">Install permission not granted. Enable \"Install unknown apps\" for Maizi IME, then tap Download Update again.</string>
+    <string name="install_permission_denied">Install permission not granted. Enable \"Install unknown apps\" for MZ IME, then tap Download Update again.</string>
     <string name="open_settings">Open Settings</string>
-    <string name="about_app">About Maizi IME</string>
+    <string name="about_app">About MZ IME</string>
     <string name="changelog">Changelog</string>
     <string name="update_source_url">Update source URL (advanced)</string>
     <string name="update_source_url_default">Default (GitHub Releases)</string>
