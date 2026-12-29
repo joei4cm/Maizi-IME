@@ -87,4 +87,19 @@ class SoftPinyinPrefixTest {
         SoftPinyinPrefix.setActive(false)
         assertEquals("", SoftPinyinPrefix.currentPrefix())
     }
+
+    @Test
+    fun noteLetterAdvancesPriorBeforePreeditCatchesUp() {
+        SoftPinyinPrefix.setActive(true)
+        SoftPinyinPrefix.onImeUpdate("pinyin")
+        SoftPinyinPrefix.onPreedit("z")
+        SoftPinyinPrefix.noteLetter('h')
+        assertEquals("zh", SoftPinyinPrefix.currentPrefix())
+        assertEquals(1f, SoftPinyinPrefix.nextLetterPrior("zh", 'p'), 0f)
+        SoftPinyinPrefix.noteBackspace()
+        assertEquals("z", SoftPinyinPrefix.currentPrefix())
+        SoftPinyinPrefix.noteResetTail()
+        assertEquals("", SoftPinyinPrefix.currentPrefix())
+        SoftPinyinPrefix.setActive(false)
+    }
 }

@@ -10,6 +10,7 @@ import android.view.View
 import androidx.annotation.Keep
 import androidx.core.view.allViews
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.core.KeyState
 import org.fcitx.fcitx5.android.core.KeyStates
@@ -170,7 +171,29 @@ class TextKeyboard(
             is KeyAction.CapsAction -> switchCapsState(action.lock)
             else -> {}
         }
+        notePinyinHitPrior(transformed)
         super.onAction(transformed, source)
+    }
+
+    /** Keep the syllable prior in lockstep with the key that was just pressed. */
+    private fun notePinyinHitPrior(action: KeyAction) {
+        when (action) {
+            is KeyAction.FcitxKeyAction -> {
+                val text = action.act
+                if (text.length == 1 && text[0].isLetter()) {
+                    SoftPinyinPrefix.noteLetter(text[0])
+                } else {
+                    SoftPinyinPrefix.noteResetTail()
+                }
+            }
+            is KeyAction.SymAction -> when (action.sym.sym) {
+                FcitxKeyMapping.FcitxKey_BackSpace -> SoftPinyinPrefix.noteBackspace()
+                FcitxKeyMapping.FcitxKey_space,
+                FcitxKeyMapping.FcitxKey_Return -> SoftPinyinPrefix.noteResetTail()
+                else -> {}
+            }
+            else -> {}
+        }
     }
 
     override fun onAttach() {

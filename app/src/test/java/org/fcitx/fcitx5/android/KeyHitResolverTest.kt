@@ -58,21 +58,55 @@ class KeyHitResolverTest {
         assertEquals(0.08f, KeyHitResolver.touchYBiasFraction(0, 4), 0.001f)
         assertEquals(0.11f, KeyHitResolver.touchYBiasFraction(1, 4), 0.001f)
         assertEquals(0.15f, KeyHitResolver.touchYBiasFraction(2, 4), 0.001f)
-        assertEquals(0.10f, KeyHitResolver.touchYBiasFraction(3, 4), 0.001f)
+        // Space / enter row stays on the geometric center.
+        assertEquals(0f, KeyHitResolver.touchYBiasFraction(3, 4), 0.001f)
+    }
+
+    @Test
+    fun letterSweetSpotSitsBelowKeyCenter() {
+        assertEquals(61f, KeyHitResolver.sweetSpotY(50f, 100f, 1, 4), 0.001f)
+        assertEquals(50f, KeyHitResolver.sweetSpotY(50f, 100f, 3, 4), 0.001f)
     }
 
     @Test
     fun lowThumbTapNearRowBoundaryStaysOnUpperRow() {
         // Rows centered at y=50 (G) and y=150 (B), height 100. A tap at y=108 is nearer B
-        // geometrically; after the -12 compensation it belongs to G.
+        // geometrically; scoring against sweet spots (G at 61, B at 165) keeps G.
         val cx = floatArrayOf(440f, 440f)
-        val cy = floatArrayOf(50f, 150f)
+        val geometricY = floatArrayOf(50f, 150f)
+        val sweetY = floatArrayOf(
+            KeyHitResolver.sweetSpotY(50f, 100f, 1, 4),
+            KeyHitResolver.sweetSpotY(150f, 100f, 2, 4),
+        )
         val w = floatArrayOf(80f, 80f)
         val f = booleanArrayOf(true, true)
         val raw = 108f
-        assertEquals(1, KeyHitResolver.pick2D(440f, raw, cx, cy, w, f))
-        val fixed = KeyHitResolver.compensateY(raw, 100f)
-        assertEquals(0, KeyHitResolver.pick2D(440f, fixed, cx, cy, w, f))
+        assertEquals(1, KeyHitResolver.pick2D(440f, raw, cx, geometricY, w, f))
+        assertEquals(0, KeyHitResolver.pick2D(440f, raw, cx, sweetY, w, f))
+    }
+
+    @Test
+    fun spaceTapIsNotStolenByLetterSweetSpot() {
+        // ZXCV B sweet spot at 250+15=265; space center stays 350. A tap at 330 is space.
+        // The old global -12% shift pulled 310 up to 298 and scored it as B.
+        val cx = floatArrayOf(440f, 440f)
+        val sweetY = floatArrayOf(
+            KeyHitResolver.sweetSpotY(250f, 100f, 2, 4),
+            KeyHitResolver.sweetSpotY(350f, 100f, 3, 4),
+        )
+        val w = floatArrayOf(80f, 80f)
+        val f = booleanArrayOf(true, true)
+        assertEquals(1, KeyHitResolver.pick2D(440f, 330f, cx, sweetY, w, f))
+        assertEquals(1, KeyHitResolver.pick2D(440f, 310f, cx, sweetY, w, f))
+        // Top strip of the space row can still resolve to a sagging B tap.
+        assertEquals(0, KeyHitResolver.pick2D(440f, 292f, cx, sweetY, w, f))
+    }
+
+    @Test
+    fun deepSpaceTapDoesNotCompeteWithLetterRow() {
+        assertEquals(true, KeyHitResolver.bottomRowAllowsLetterSteal(310f, 100f, 4, 3))
+        assertEquals(false, KeyHitResolver.bottomRowAllowsLetterSteal(330f, 100f, 4, 3))
+        assertEquals(true, KeyHitResolver.bottomRowAllowsLetterSteal(250f, 100f, 4, 2))
     }
 
     @Test
