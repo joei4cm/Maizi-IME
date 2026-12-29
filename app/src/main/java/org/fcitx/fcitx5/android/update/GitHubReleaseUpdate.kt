@@ -16,7 +16,7 @@ internal object GitHubReleaseUpdate {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private val apkNameRegex = Regex("""^tapfeet\.ime-v?\d.*\.apk$""", RegexOption.IGNORE_CASE)
+    private val apkNameRegex = Regex("""^mz\.ime-v?\d.*\.apk$""", RegexOption.IGNORE_CASE)
     private val versionCodeRegex = Regex("""[vV]?(\d+)\.(\d+)\.(\d+)(?:-(\d+))?""")
 
     @Serializable

@@ -19,7 +19,7 @@ import timber.log.Timber
 object FcitxPluginServices {
 
     // Service action follows our own applicationId (see PluginDescriptor.serviceAppId),
-    // matching in-tree hasService plugins (e.g. clipboard-filter) whose `mainApplicationId` is tapfeet.ime.
+    // matching in-tree hasService plugins (e.g. clipboard-filter) whose `mainApplicationId` is mz.ime.
     const val PLUGIN_SERVICE_ACTION = "${PluginDescriptor.serviceAppId}.plugin.SERVICE"
 
     class PluginServiceConnection(

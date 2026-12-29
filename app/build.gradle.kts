@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tapfeet.ime"
+        applicationId = "mz.ime"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         @Suppress("UnstableApiUsage")

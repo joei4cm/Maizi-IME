@@ -40,7 +40,7 @@ class NativeAppConventionPlugin : NativeBaseConventionPlugin() {
                         )
                     }
                 }
-                // Carry the release version in the APK file name (tapfeet.ime-v1.0.13.apk) — the
+                // Carry the release version in the APK file name (mz.ime-v1.0.13.apk) — the
                 // same name the online-update download URL template expects, so the built file can
                 // be uploaded without a manual rename. Only when the build produces exactly one
                 // output (the single-ABI flow, buildABI override): a multi-ABI build keeps the

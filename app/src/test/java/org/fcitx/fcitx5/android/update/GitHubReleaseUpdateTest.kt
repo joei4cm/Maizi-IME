@@ -31,8 +31,8 @@ class GitHubReleaseUpdateTest {
               "published_at": "2026-10-25T09:07:23Z",
               "assets": [
                 {
-                  "name": "tapfeet.ime-v1.0.37.apk",
-                  "browser_download_url": "https://github.com/joei4cm/TapFeet/releases/download/v1.0.37/tapfeet.ime-v1.0.37.apk"
+                  "name": "mz.ime-v1.0.37.apk",
+                  "browser_download_url": "https://github.com/joei4cm/TapFeet/releases/download/v1.0.37/mz.ime-v1.0.37.apk"
                 }
               ]
             }
@@ -42,7 +42,7 @@ class GitHubReleaseUpdateTest {
         assertNotNull(info)
         assertEquals("v1.0.37", info!!.versionName)
         assertEquals(1003702, info.versionCode)
-        assertTrue(info.downloadUrl.endsWith("tapfeet.ime-v1.0.37.apk"))
+        assertTrue(info.downloadUrl.endsWith("mz.ime-v1.0.37.apk"))
         assertTrue(info.releaseNotes.contains("fix A"))
         assertEquals("2026-10-25", info.publishDate)
     }
@@ -71,7 +71,7 @@ class GitHubReleaseUpdateTest {
         val app = GitHubReleaseUpdate.parseReleaseJson(
             """
             {"tag_name":"v1.0.36","assets":[
-              {"name":"tapfeet.ime-v1.0.36.apk","browser_download_url":"https://e/a.apk"}
+              {"name":"mz.ime-v1.0.36.apk","browser_download_url":"https://e/a.apk"}
             ]}
             """.trimIndent()
         )

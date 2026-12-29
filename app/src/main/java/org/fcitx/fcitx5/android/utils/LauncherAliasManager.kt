@@ -16,7 +16,7 @@ import timber.log.Timber
  * The enabled alias's android:label is the name shown under the home-screen icon.
  *
  * NOTE: ComponentName uses the manifest *namespace* (org.fcitx.fcitx5.android), which differs
- * from the runtime applicationId (tapfeet.ime). Build it from the hardcoded namespace rather than
+ * from the runtime applicationId (mz.ime). Build it from the hardcoded namespace rather than
  * context.packageName, otherwise the component won't be found.
  */
 object LauncherAliasManager {

@@ -424,3 +424,7 @@ https://github.com/izilooong/TapFeet
 
 # v1.0.82
 - README、英文应用名和商店图改成麦子输入法 / MZ IME，插件图标也换成麦穗
+
+# v1.0.83
+- 设置首页改成输入、键盘、候选与外观、辅助输入、更多
+- 安装包 ID 改为 mz.ime，不能覆盖安装 tapfeet.ime，需要先卸载旧版

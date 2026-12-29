@@ -73,7 +73,7 @@ object UpdateChecker {
         val release = GitHubReleaseUpdate.pickLatestApkRelease(latest, listed)
             ?: return Result.failure(lastError ?: IOException("No GitHub release with TapFeet APK"))
         val info = GitHubReleaseUpdate.toUpdateInfo(release)
-            ?: return Result.failure(IOException("Release ${release.tagName} has no tapfeet.ime APK"))
+            ?: return Result.failure(IOException("Release ${release.tagName} has no mz.ime APK"))
         Timber.d("GitHub release %s → versionCode %d", info.versionName, info.versionCode)
         return Result.success(info)
     }
