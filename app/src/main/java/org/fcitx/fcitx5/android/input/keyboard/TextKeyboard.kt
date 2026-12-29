@@ -175,6 +175,22 @@ class TextKeyboard(
         super.onAction(transformed, source)
     }
 
+    private fun noteTouchStroke(letter: Char) {
+        val sample = SoftTouchHit.consume(letter)
+        if (sample == null) {
+            SoftTouchLattice.note(SoftTouchLattice.Stroke(letter))
+            return
+        }
+        SoftTouchLattice.note(
+            SoftTouchLattice.Stroke(sample.letter, sample.alternate, sample.alternateCost),
+        )
+        if (sample.confident) {
+            SoftTouchOffset.observe(
+                sample.letter, sample.sampleDx, sample.sampleDy, sample.keyWidth, sample.keyHeight,
+            )
+        }
+    }
+
     /** Keep the syllable prior in lockstep with the key that was just pressed. */
     private fun notePinyinHitPrior(action: KeyAction) {
         when (action) {
@@ -182,14 +198,22 @@ class TextKeyboard(
                 val text = action.act
                 if (text.length == 1 && text[0].isLetter()) {
                     SoftPinyinPrefix.noteLetter(text[0])
+                    noteTouchStroke(text[0])
                 } else {
                     SoftPinyinPrefix.noteResetTail()
+                    SoftTouchLattice.clear()
                 }
             }
             is KeyAction.SymAction -> when (action.sym.sym) {
-                FcitxKeyMapping.FcitxKey_BackSpace -> SoftPinyinPrefix.noteBackspace()
+                FcitxKeyMapping.FcitxKey_BackSpace -> {
+                    SoftPinyinPrefix.noteBackspace()
+                    SoftTouchLattice.noteBackspace()
+                }
                 FcitxKeyMapping.FcitxKey_space,
-                FcitxKeyMapping.FcitxKey_Return -> SoftPinyinPrefix.noteResetTail()
+                FcitxKeyMapping.FcitxKey_Return -> {
+                    SoftPinyinPrefix.noteResetTail()
+                    SoftTouchLattice.clear()
+                }
                 else -> {}
             }
             else -> {}
@@ -205,6 +229,7 @@ class TextKeyboard(
 
     override fun onDetach() {
         SoftPinyinPrefix.setActive(false)
+        SoftTouchLattice.clear()
         super.onDetach()
     }
 

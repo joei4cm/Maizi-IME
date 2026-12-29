@@ -316,6 +316,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
         T9Session.onPreeditEmpty(empty)
         SoftPinyinPrefix.onPreeditEmpty(empty)
+        if (empty) SoftTouchLattice.clear()
     }
 
     override fun onInputPanelUpdate(data: FcitxEvent.InputPanelEvent.Data) {

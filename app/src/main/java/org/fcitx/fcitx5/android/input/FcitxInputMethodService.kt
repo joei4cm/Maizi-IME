@@ -25,6 +25,8 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import org.fcitx.fcitx5.android.input.keyboard.SoftPinyinPrefix
+import org.fcitx.fcitx5.android.input.keyboard.SoftTouchLattice
 import org.fcitx.fcitx5.android.input.swipe.FlyTextAction
 import org.fcitx.fcitx5.android.input.swipe.FlyTextDownAction
 import org.fcitx.fcitx5.android.input.swipe.FlyTextPaging
@@ -430,6 +432,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 }
                 if (event.data.candidates.isNotEmpty()) voicePredictionsShowing = false
                 lastCandidateListData = event.data
+                maybeCorrectTouchLattice(event.data.candidates)
                 // Candidate set changed → re-evaluate fly-text arming. On this device's default
                 // config (show_candidates_window=Disabled) the engine emits THIS event and never
                 // PagedCandidateEvent, so without a refresh here the fly-text gate would never
@@ -442,6 +445,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 }
                 if (event.data.candidates.isNotEmpty()) voicePredictionsShowing = false
                 lastPagedCandidateData = event.data
+                maybeCorrectTouchLattice(event.data.candidates)
                 // Candidate set changed (appeared / cleared / repaged) → re-evaluate the fly-text
                 // gate and re-map which candidate rects a gesture resolves against.
                 refreshFlyTextState()
@@ -458,8 +462,45 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 if (!prefs.candidates.showPreedit.getValue()) {
                     updateComposingText(event.data.preedit)
                 }
+                maybeCorrectTouchLattice(lastCandidateListData.candidates)
             }
             else -> {}
+        }
+    }
+
+    /** Preedit of the in-flight lattice rewrite; candidate events for it must not rewrite again. */
+    private var touchRewriteTarget: String? = null
+
+    /**
+     * iOS-style lattice: a boundary tap keeps its runner-up letter. If the typed tail cannot
+     * be pinyin and the engine has no Chinese candidate, retype the cheapest reachable spelling.
+     */
+    private fun maybeCorrectTouchLattice(candidates: Array<org.fcitx.fcitx5.android.core.CandidateWord>) {
+        val rewriting = touchRewriteTarget
+        if (rewriting != null) {
+            val shown = SoftPinyinPrefix.extractTail(fcitx.inputPanelCached.preedit.toString())
+            if (shown == rewriting) {
+                touchRewriteTarget = null
+                SoftTouchLattice.hold = false
+            }
+            return
+        }
+        val preedit = fcitx.inputPanelCached.preedit.toString()
+        val tail = SoftPinyinPrefix.currentPrefix()
+        if (tail.isEmpty() || preedit.lowercase() != tail) return
+        if (candidates.any { word -> word.text.any { it.code > 127 } }) return
+        val fixed = SoftTouchLattice.correction(tail) ?: return
+        touchRewriteTarget = fixed
+        SoftTouchLattice.hold = true
+        Timber.i("SoftTouchLattice: $tail -> $fixed")
+        SoftTouchLattice.replaceWith(fixed)
+        postFcitxJob {
+            reset()
+            SoftPinyinPrefix.noteResetTail()
+            for (c in fixed) {
+                sendKey(c)
+                SoftPinyinPrefix.noteLetter(c)
+            }
         }
     }
 

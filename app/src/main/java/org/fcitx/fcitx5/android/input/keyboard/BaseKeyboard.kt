@@ -89,6 +89,7 @@ abstract class BaseKeyboard(
 
     init {
         isMotionEventSplittingEnabled = true
+        SoftTouchOffset.load(context)
         keyRows = keyLayout.map { row ->
             val keyViews = row.map(::createKeyView)
             constraintLayout Row@{
@@ -404,7 +405,7 @@ abstract class BaseKeyboard(
      * While a soft 26-key pinyin buffer is pending, syllable-plausible next letters get a soft
      * prior (iOS-style dynamic hit map): near-boundary misses lean toward allowed continuations.
      */
-    private fun findTargetChild(x: Float, y: Float): View? {
+    private fun findTargetChild(x: Float, y: Float, recordHit: Boolean = true): View? {
         refreshWindowBounds()
         if (keyRows.isEmpty() || bounds.height() <= 0) return null
         val rowHeight = bounds.height().toFloat() / keyRows.size
@@ -445,14 +446,22 @@ abstract class BaseKeyboard(
         if (keys.isEmpty()) return null
         val touchX = x + bounds.left
         val touchY = y + bounds.top
-        val centersX = FloatArray(keys.size) { keys[it].bounds.exactCenterX() }
-        val centersY = FloatArray(keys.size) {
+        val rawCentersX = FloatArray(keys.size) { keys[it].bounds.exactCenterX() }
+        val rawCentersY = FloatArray(keys.size) {
             KeyHitResolver.sweetSpotY(
                 keys[it].bounds.exactCenterY(),
                 rowHeight,
                 keyRowsOf[it],
                 keyRows.size,
             )
+        }
+        val centersX = FloatArray(keys.size) { i ->
+            val ch = letterOf(keys[i])
+            rawCentersX[i] + if (ch != null) SoftTouchOffset.dx(ch) else 0f
+        }
+        val centersY = FloatArray(keys.size) { i ->
+            val ch = letterOf(keys[i])
+            rawCentersY[i] + if (ch != null) SoftTouchOffset.dy(ch) else 0f
         }
         val widths = FloatArray(keys.size) { keys[it].bounds.width().toFloat() }
         val heights = FloatArray(keys.size) { keys[it].bounds.height().toFloat() }
@@ -465,7 +474,62 @@ abstract class BaseKeyboard(
             touchX, touchY, centersX, centersY, widths, forgive, priors = priors, heights = heights,
         )
         idx = preferLegalBoundaryLetter(idx, touchX, touchY, centersX, centersY, widths, forgive, priors, keys)
+        if (recordHit) {
+            rememberHit(idx, touchX, touchY, centersX, centersY, rawCentersX, rawCentersY, widths, heights, forgive, priors, keys)
+        }
         return keys.getOrNull(idx)
+    }
+
+    private fun rememberHit(
+        winner: Int,
+        touchX: Float,
+        touchY: Float,
+        centersX: FloatArray,
+        centersY: FloatArray,
+        rawCentersX: FloatArray,
+        rawCentersY: FloatArray,
+        widths: FloatArray,
+        heights: FloatArray,
+        forgive: BooleanArray,
+        priors: FloatArray?,
+        keys: List<KeyView>,
+    ) {
+        if (winner !in keys.indices) {
+            SoftTouchHit.pending = null
+            return
+        }
+        val letter = letterOf(keys[winner])
+        if (letter == null) {
+            SoftTouchHit.pending = null
+            return
+        }
+        val second = KeyHitResolver.runnerUp2D(
+            touchX, touchY, centersX, centersY, widths, forgive, winner, priors,
+        )
+        val alt = keys.getOrNull(second)?.let { letterOf(it) }
+        val primaryScore = KeyHitResolver.score2D(
+            touchX, touchY, centersX[winner], centersY[winner], forgive[winner],
+        )
+        val altScore = if (second in keys.indices) {
+            KeyHitResolver.score2D(
+                touchX, touchY, centersX[second], centersY[second], forgive[second],
+            )
+        } else {
+            primaryScore
+        }
+        val confident = KeyHitResolver.insideAnchor(
+            touchX, touchY, centersX[winner], centersY[winner], widths[winner], heights[winner],
+        )
+        SoftTouchHit.pending = SoftTouchHit.Sample(
+            letter = letter,
+            alternate = alt?.takeIf { !confident },
+            alternateCost = (altScore - primaryScore).coerceAtLeast(0f),
+            confident = confident,
+            sampleDx = touchX - rawCentersX[winner],
+            sampleDy = touchY - rawCentersY[winner],
+            keyWidth = widths[winner],
+            keyHeight = heights[winner],
+        )
     }
 
     /**
@@ -546,10 +610,36 @@ abstract class BaseKeyboard(
         }
     }
 
+    private val touchDown = HashMap<Int, Pair<Float, Float>>()
+
     private fun pointDown(event: MotionEvent, pointerIndex: Int) {
-        val target = findTargetChild(event.getX(pointerIndex), event.getY(pointerIndex)) ?: return
-        touchTarget[event.getPointerId(pointerIndex)] = target
+        val x = event.getX(pointerIndex)
+        val y = event.getY(pointerIndex)
+        val target = findTargetChild(x, y) ?: return
+        val pid = event.getPointerId(pointerIndex)
+        touchTarget[pid] = target
+        touchDown[pid] = x to y
         dispatchToChild(target, event, MotionEvent.ACTION_DOWN, pointerIndex)
+    }
+
+    /** A short slide toward a neighbor stays on the down key, but that neighbor becomes the lattice alternate. */
+    private fun noteReleaseMotion(pointerId: Int, x: Float, y: Float) {
+        val down = touchDown.remove(pointerId) ?: return
+        val sample = SoftTouchHit.pending ?: return
+        val dx = x - down.first
+        val dy = y - down.second
+        val dist = kotlin.math.hypot(dx, dy)
+        val density = resources.displayMetrics.density
+        val slop = org.fcitx.fcitx5.android.input.swipe.SOFT_FLY_BASE_SLOP_DP * density
+        if (dist < 8f * density || dist >= slop) return
+        val released = keyLetterAt(x, y) ?: return
+        if (released == sample.letter) return
+        SoftTouchHit.pending = sample.copy(alternate = released, confident = false)
+    }
+
+    private fun keyLetterAt(x: Float, y: Float): Char? {
+        val target = findTargetChild(x, y, recordHit = false) as? KeyView ?: return null
+        return letterOf(target)
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -581,12 +671,14 @@ abstract class BaseKeyboard(
                 val i = event.actionIndex
                 val pid = event.getPointerId(i)
                 val target = touchTarget.remove(pid) ?: return true
+                noteReleaseMotion(pid, event.getX(i), event.getY(i))
                 dispatchToChild(target, event, MotionEvent.ACTION_UP, i)
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 val targets = touchTarget.toMap()
                 touchTarget.clear()
+                touchDown.clear()
                 for ((pid, target) in targets) {
                     val i = event.findPointerIndex(pid)
                     if (i < 0) continue

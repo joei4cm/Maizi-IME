@@ -164,6 +164,17 @@ object SoftPinyinPrefix {
         return mask
     }
 
+    /**
+     * True when [prefix] can still be read as full pinyin: empty, or every letter stayed
+     * on a syllable path (including a finished syllable that can start the next one).
+     */
+    fun isReachableTail(prefix: String): Boolean {
+        val clean = prefix.lowercase()
+        if (clean.isEmpty()) return true
+        if (clean.any { it !in 'a'..'z' }) return false
+        return allowedNextMask(clean) != 0
+    }
+
     fun isNextLetterAllowed(prefix: String, letter: Char): Boolean {
         val c = letter.lowercaseChar()
         if (c !in 'a'..'z') return true
