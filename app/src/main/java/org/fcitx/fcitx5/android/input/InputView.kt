@@ -246,6 +246,7 @@ class InputView(
             if (physicalKeyboardMode && isInputViewRevealed() &&
                 VirtualLayout.isTextLayout(keyboardWindow.currentLayoutName)) {
                 visibility = View.GONE
+                service.syncFloatingCandidateSurface()
             }
         }
         windowManager.addEssentialWindow(hiddenKeyboardWindow, createView = true)
@@ -1141,6 +1142,8 @@ class InputView(
             visibility = View.VISIBLE
             kawaiiBar.resetToIdleState()
         }
+        // 输入视图一亮出来，竖排悬浮候选就不能再盖在上面。
+        service.syncFloatingCandidateSurface()
     }
 
     private fun applyPanelModule(module: PanelModule?) {

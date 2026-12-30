@@ -6,19 +6,23 @@
 package org.fcitx.fcitx5.android.input.candidates.floating
 
 /**
- * 悬浮候选窗只在物理键盘模式里当候选面。
+ * 悬浮候选窗只在物理键盘独占输入面时出现。
  *
- * 虚拟键盘把候选交给栏上的横向列表。[handleEvents] 为 false 时，触摸纠错和语音联想
- * 仍会把本地候选推进来，翻译芯片也会晚到。这些回调如果把窗口设成可见，就会盖住软键盘。
+ * 屏幕键盘或候选栏所在的输入视图一旦露出来，竖排候选就不能再画：
+ * 它会盖住聊天内容和按键。虚拟键盘模式同样禁止。事件订阅标志不能单独决定显示，
+ * 因为符号面板等路径会在物理模式下把输入视图重新亮出来。
  */
 object FloatingCandidateSurface {
-    fun shouldShow(handleEvents: Boolean, hasContent: Boolean): Boolean =
-        handleEvents && hasContent
+    fun allows(virtualKeyboard: Boolean, inputViewVisible: Boolean): Boolean =
+        !virtualKeyboard && !inputViewVisible
+
+    fun shouldShow(surfaceActive: Boolean, hasContent: Boolean): Boolean =
+        surfaceActive && hasContent
 
     /**
-     * 软键盘模式下，任何把悬浮窗设成可见的请求都改成隐藏。
-     * 物理键盘模式原样放行，由调用方决定显示还是收起。
+     * 输入视图还在屏幕上时，任何把悬浮窗设成可见的请求都改成隐藏。
+     * 物理键盘独占输入面时原样放行，由调用方决定显示还是收起。
      */
-    fun blocksVisible(handleEvents: Boolean, requestedVisible: Boolean): Boolean =
-        !handleEvents && requestedVisible
+    fun blocksVisible(surfaceActive: Boolean, requestedVisible: Boolean): Boolean =
+        !surfaceActive && requestedVisible
 }

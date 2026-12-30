@@ -11,21 +11,48 @@ import org.junit.Test
 class FloatingCandidateSurfaceTest {
 
     @Test
-    fun softKeyboardNeverShowsFloatingWindow() {
-        assertFalse(FloatingCandidateSurface.shouldShow(handleEvents = false, hasContent = true))
-        assertFalse(FloatingCandidateSurface.shouldShow(handleEvents = false, hasContent = false))
+    fun softKeyboardNeverAllowsFloatingWindow() {
+        assertFalse(
+            FloatingCandidateSurface.allows(virtualKeyboard = true, inputViewVisible = true)
+        )
+        assertFalse(
+            FloatingCandidateSurface.allows(virtualKeyboard = true, inputViewVisible = false)
+        )
     }
 
     @Test
-    fun physicalKeyboardShowsFloatingWindowOnlyWhenThereIsContent() {
-        assertTrue(FloatingCandidateSurface.shouldShow(handleEvents = true, hasContent = true))
-        assertFalse(FloatingCandidateSurface.shouldShow(handleEvents = true, hasContent = false))
+    fun visibleInputViewBlocksFloatingWindowEvenInPhysicalMode() {
+        // 物理模式里符号面板会把输入视图重新亮出来，这时竖排候选仍要收起。
+        assertFalse(
+            FloatingCandidateSurface.allows(virtualKeyboard = false, inputViewVisible = true)
+        )
     }
 
     @Test
-    fun softKeyboardRejectsAnyRequestToShowTheFloatingWindow() {
-        assertTrue(FloatingCandidateSurface.blocksVisible(handleEvents = false, requestedVisible = true))
-        assertFalse(FloatingCandidateSurface.blocksVisible(handleEvents = false, requestedVisible = false))
-        assertFalse(FloatingCandidateSurface.blocksVisible(handleEvents = true, requestedVisible = true))
+    fun physicalKeyboardAllowsFloatingWindowOnlyWhenInputViewIsHidden() {
+        assertTrue(
+            FloatingCandidateSurface.allows(virtualKeyboard = false, inputViewVisible = false)
+        )
+    }
+
+    @Test
+    fun floatingWindowShowsOnlyWhenSurfaceIsActiveAndHasContent() {
+        assertFalse(FloatingCandidateSurface.shouldShow(surfaceActive = false, hasContent = true))
+        assertFalse(FloatingCandidateSurface.shouldShow(surfaceActive = false, hasContent = false))
+        assertTrue(FloatingCandidateSurface.shouldShow(surfaceActive = true, hasContent = true))
+        assertFalse(FloatingCandidateSurface.shouldShow(surfaceActive = true, hasContent = false))
+    }
+
+    @Test
+    fun inactiveSurfaceRejectsAnyRequestToShowTheFloatingWindow() {
+        assertTrue(
+            FloatingCandidateSurface.blocksVisible(surfaceActive = false, requestedVisible = true)
+        )
+        assertFalse(
+            FloatingCandidateSurface.blocksVisible(surfaceActive = false, requestedVisible = false)
+        )
+        assertFalse(
+            FloatingCandidateSurface.blocksVisible(surfaceActive = true, requestedVisible = true)
+        )
     }
 }
