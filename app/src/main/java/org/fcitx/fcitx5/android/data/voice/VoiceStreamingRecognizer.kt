@@ -22,6 +22,12 @@ object VoiceStreamingRecognizer {
 
     private const val SAMPLE_RATE = 16000
 
+    /**
+     * X-ASR 流式模型是 zipformer2。写成 zipformer 时，sherpa-onnx 会按旧结构读
+     * encoder 元数据，找不到 attention_dims 就直接退出进程。
+     */
+    internal const val MODEL_TYPE = "zipformer2"
+
     private var recognizer: OnlineRecognizer? = null
     private var stream: OnlineStream? = null
 
@@ -123,7 +129,7 @@ object VoiceStreamingRecognizer {
                 ),
                 tokens = VoiceModelManager.streamTokensFile.absolutePath,
                 numThreads = threads,
-                modelType = "zipformer",
+                modelType = MODEL_TYPE,
                 modelingUnit = "cjkchar",
             ),
             endpointConfig = EndpointConfig(
