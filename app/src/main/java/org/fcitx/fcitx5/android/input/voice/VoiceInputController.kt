@@ -217,7 +217,15 @@ class VoiceInputController(
         mainHandler.removeCallbacks(releaseRecognizerRunnable)
         captureJob = scope.launch(Dispatchers.IO) {
             liveStreaming = VoiceStreamingRecognizer.begin()
-            if (!liveStreaming) Timber.w("streaming recognizer failed to start")
+            if (!liveStreaming) {
+                Timber.w("streaming recognizer failed to start")
+                // 模型没起来就不要继续录：否则界面停在聆听，说完也没有字。
+                mainHandler.post {
+                    onError(ERR_RECOGNIZE)
+                    stop()
+                }
+                return@launch
+            }
             captureLoop(rec, sourceIdx, localVad)
         }
         setState(State.Recording)
