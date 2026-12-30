@@ -27,6 +27,7 @@ import org.fcitx.fcitx5.android.data.voice.VoiceModelManager
 import org.fcitx.fcitx5.android.data.voice.VoiceRecognizer
 import org.fcitx.fcitx5.android.data.voice.VoiceStreamText
 import org.fcitx.fcitx5.android.data.voice.VoiceStreamingRecognizer
+import org.fcitx.fcitx5.android.data.voice.VoiceTinyAsrRecognizer
 import timber.log.Timber
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -127,6 +128,9 @@ class VoiceInputController(
     /** 本会话是否走流式识别。 */
     private var liveStreaming = false
 
+    /** 本会话预览走 TinyASR，而不是 X-ASR。 */
+    private var liveTinyAsr = false
+
     /** 端点已经确认的前文。 */
     private var streamStable = ""
 
@@ -137,6 +141,7 @@ class VoiceInputController(
         scope.launch {
             VoiceRecognizer.release()
             VoiceStreamingRecognizer.release()
+            VoiceTinyAsrRecognizer.release()
         }
     }
 
@@ -150,8 +155,14 @@ class VoiceInputController(
      * 后台预加载识别模型（1~3 秒），避免第一次识别卡顿。模型未下载时为空操作。
      */
     fun preload() {
-        if (!VoiceModelManager.isStreamingReady()) return
-        scope.launch { VoiceStreamingRecognizer.load() }
+        if (!VoiceModelManager.isPreviewReady()) return
+        scope.launch {
+            if (VoiceModelManager.previewKind() == VoiceAsrKind.TinyAsr) {
+                VoiceTinyAsrRecognizer.load()
+            } else {
+                VoiceStreamingRecognizer.load()
+            }
+        }
     }
 
     /**
@@ -160,7 +171,7 @@ class VoiceInputController(
     @Synchronized
     fun start() {
         if (state != State.Idle) return
-        if (!VoiceModelManager.isStreamingReady()) {
+        if (!VoiceModelManager.isPreviewReady()) {
             onError("voice model not ready")
             return
         }
@@ -213,14 +224,20 @@ class VoiceInputController(
         streamStable = ""
         synchronized(streamQueue) { streamQueue.clear() }
         liveStreaming = false
+        liveTinyAsr = false
         sessionContext = runCatching { contextBefore() }.getOrDefault("")
         sessionId += 1
         prerollLen = 0
         mainHandler.removeCallbacks(releaseRecognizerRunnable)
         captureJob = scope.launch(Dispatchers.IO) {
-            liveStreaming = VoiceStreamingRecognizer.begin()
+            liveTinyAsr = VoiceModelManager.previewKind() == VoiceAsrKind.TinyAsr
+            liveStreaming = if (liveTinyAsr) {
+                VoiceTinyAsrRecognizer.begin()
+            } else {
+                VoiceStreamingRecognizer.begin()
+            }
             if (!liveStreaming) {
-                Timber.w("streaming recognizer failed to start")
+                Timber.w("streaming recognizer failed to start tiny=%s", liveTinyAsr)
                 // 模型没起来就不要继续录：否则界面停在聆听，说完也没有字。
                 mainHandler.post {
                     onError(ERR_RECOGNIZE)
@@ -270,18 +287,25 @@ class VoiceInputController(
             }
             val asrKind = AppPrefs.getInstance().voice.voiceAsrKind.getValue()
             if (liveStreaming) {
-                val tail = VoiceStreamingRecognizer.finish()
-                val streamed = VoiceStreamText.join(streamStable, tail)
+                val streamed = if (liveTinyAsr) {
+                    VoiceTinyAsrRecognizer.finish()
+                } else {
+                    val tail = VoiceStreamingRecognizer.finish()
+                    VoiceStreamText.join(streamStable, tail)
+                }
                 if (streamed.isNotEmpty()) {
                     sessionText = VoiceContextCorrect.apply(sessionContext, streamed)
                     val preview = sessionText
                     mainHandler.post { onPartialText(preview) }
                 }
                 liveStreaming = false
+                liveTinyAsr = false
             }
             // 选了 SenseVoice / Qwen 且模型已在，结束时整段再识别一次，用更完整的上下文改错。
+            // TinyASR 自己收尾，不再走 sherpa 二次校正。
             val needSessionRecognize = sessionPcmLen >= MIN_FORCE_RECOGNIZE_SAMPLES &&
                 asrKind != VoiceAsrKind.Streaming &&
+                asrKind != VoiceAsrKind.TinyAsr &&
                 VoiceModelManager.isReady(asrKind)
             if (needSessionRecognize) {
                 Timber.i(
@@ -365,6 +389,7 @@ class VoiceInputController(
         scope.launch {
             VoiceRecognizer.release()
             VoiceStreamingRecognizer.release()
+            VoiceTinyAsrRecognizer.release()
         }
         mainHandler.post { onSessionEnd("") }
         setState(State.Idle)
@@ -521,13 +546,17 @@ class VoiceInputController(
             } ?: break
             if (chunk.isEmpty()) continue
             if (sid != sessionId) break
-            val partial = VoiceStreamingRecognizer.accept(chunk)
-            if (VoiceStreamingRecognizer.atEndpoint()) {
-                streamStable = VoiceStreamText.commitPartial(streamStable, partial)
-                VoiceStreamingRecognizer.reset()
-                publishStreamPreview(sid, streamStable)
+            if (liveTinyAsr) {
+                publishStreamPreview(sid, VoiceTinyAsrRecognizer.accept(chunk))
             } else {
-                publishStreamPreview(sid, VoiceStreamText.join(streamStable, partial))
+                val partial = VoiceStreamingRecognizer.accept(chunk)
+                if (VoiceStreamingRecognizer.atEndpoint()) {
+                    streamStable = VoiceStreamText.commitPartial(streamStable, partial)
+                    VoiceStreamingRecognizer.reset()
+                    publishStreamPreview(sid, streamStable)
+                } else {
+                    publishStreamPreview(sid, VoiceStreamText.join(streamStable, partial))
+                }
             }
         }
     }

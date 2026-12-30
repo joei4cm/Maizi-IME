@@ -60,6 +60,23 @@ class VoiceAsrTranscriptTest {
             )
         )
         assertFalse(
+            VoiceAsrReady.tinyAsr(0, 0, VoiceAsrReady.VAD_MIN_BYTES)
+        )
+        assertFalse(
+            VoiceAsrReady.tinyAsr(
+                VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
+                VoiceAsrReady.VAD_MIN_BYTES,
+                VoiceAsrReady.VAD_MIN_BYTES,
+            )
+        )
+        assertTrue(
+            VoiceAsrReady.tinyAsr(
+                VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
+                VoiceAsrReady.TINYASR_VAD_MIN_BYTES,
+                VoiceAsrReady.VAD_MIN_BYTES,
+            )
+        )
+        assertFalse(
             VoiceAsrReady.qwen3(
                 1, 1, 1, 1, 1, 1, VoiceAsrReady.VAD_MIN_BYTES
             )
@@ -80,6 +97,7 @@ class VoiceAsrTranscriptTest {
     @Test
     fun kindSizesMatchDownloadCopy() {
         assertEquals(128, VoiceAsrKind.Streaming.approxSizeMb)
+        assertEquals(36, VoiceAsrKind.TinyAsr.approxSizeMb)
         assertEquals(230, VoiceAsrKind.SenseVoice.approxSizeMb)
         assertEquals(940, VoiceAsrKind.Qwen3.approxSizeMb)
     }

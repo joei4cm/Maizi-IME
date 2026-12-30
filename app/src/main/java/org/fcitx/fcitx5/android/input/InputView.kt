@@ -48,6 +48,7 @@ import org.fcitx.fcitx5.android.input.candidates.horizontal.CandidateArrangement
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateComponent
 import org.fcitx.fcitx5.android.input.clipboard.ClipboardWindow
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
+import org.fcitx.fcitx5.android.input.keyboard.SpaceCandidatePick
 import org.fcitx.fcitx5.android.input.keyboard.CustomKeyboard
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightHandle
 import org.fcitx.fcitx5.android.input.keyboard.HiddenKeyboardWindow
@@ -1043,12 +1044,17 @@ class InputView(
         // Position comes from [HardwareShortcutResolver.firstPickPosition] so 巨硬 / 线性
         // 与组合键路径共用同一套，避免两处各算一次漂移。
         // 英文 WordHint：空格上屏已打字母，不把空格当候选1。
+        // 联想阶段预编辑为空：空格插入空格并收起联想，不把联想首选顶上去。
         if (HardwareShortcutResolver.matchesCandidate1Plain(event)) {
             val ime = fcitx.runImmediately { inputMethodEntryCached.uniqueName }
-            if (event.keyCode == KeyEvent.KEYCODE_SPACE &&
-                EnglishInputMode.spaceCommitsTypedLetters(ime)
-            ) {
-                return false
+            if (event.keyCode == KeyEvent.KEYCODE_SPACE) {
+                val pickKey = !EnglishInputMode.spaceCommitsTypedLetters(ime)
+                val composing = !preeditEmptyState.isEmpty
+                if (!SpaceCandidatePick.selectsCandidate(pickKey, composing)) {
+                    if (service.voicePredictionsShowing) service.clearVoicePredictions()
+                    else fcitx.runImmediately { reset() }
+                    return false
+                }
             }
             return selectCandidateAtVisiblePosition(
                 HardwareShortcutResolver.firstPickPosition(count)

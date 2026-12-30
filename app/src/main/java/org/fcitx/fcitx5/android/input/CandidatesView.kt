@@ -375,6 +375,23 @@ class CandidatesView(
             VMode.isActive(inputPanel.preedit.toString()),
         )?.let { return selectAtVisiblePosition(it) }
 
+        // 空格在联想阶段不选首选，交给后面的按键路径插入空格。
+        if (event.keyCode == KeyEvent.KEYCODE_SPACE &&
+            HardwareShortcutResolver.matchesCandidate1Plain(event)
+        ) {
+            val ime = fcitx.runImmediately { inputMethodEntryCached.uniqueName }
+            val pickKey = !org.fcitx.fcitx5.android.data.prefs.EnglishInputMode
+                .spaceCommitsTypedLetters(ime)
+            val composing = inputPanel.preedit.isNotEmpty()
+            if (!org.fcitx.fcitx5.android.input.keyboard.SpaceCandidatePick
+                    .selectsCandidate(pickKey, composing)
+            ) {
+                if (service.voicePredictionsShowing) service.clearVoicePredictions()
+                else fcitx.runImmediately { reset() }
+                return false
+            }
+        }
+
         return selectBySequence(event)
     }
 
