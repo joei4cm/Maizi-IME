@@ -80,7 +80,7 @@ class CandidatesView(
         TranslationChipHelper(service.lifecycleScope) { items ->
             translationChipItems = items
             refreshChips()
-            // 联网结果回来时可能只改了 chips。虚拟键盘模式下不能把悬浮窗重新显示出来。
+            // 联网结果回来时可能只改了 chips。屏幕键盘在场时不能把悬浮窗重新显示出来。
             syncVisibility()
         }
     }
@@ -107,11 +107,18 @@ class CandidatesView(
      * and before any actual drawing to avoid flicker
      */
     private val preDrawListener = OnPreDrawListener {
+        // 输入视图可能在候选事件之后才亮出来（符号面板、键盘开关）。绘制前再拦一次，
+        // 避免竖排候选闪在聊天内容和按键上面。
+        if (!floatingSurfaceActive() && visibility == VISIBLE) {
+            visibility = GONE
+        }
         if (shouldUpdatePosition) {
             updatePosition()
         }
         true
     }
+
+    private fun floatingSurfaceActive(): Boolean = service.allowsFloatingCandidates()
 
     private val touchEventReceiverWindow = TouchEventReceiverWindow(this)
 
@@ -175,8 +182,8 @@ class CandidatesView(
 
     /** 语音联想等本地候选：不经过引擎事件通道。 */
     fun presentLocalCandidates(data: FcitxEvent.PagedCandidateEvent.Data) {
-        // 软键盘模式的候选面是底部候选栏。本地候选仍会送到这里，但不能把悬浮窗重新显示出来。
-        if (!handleEvents) {
+        // 屏幕键盘在场时候选面是底部候选栏。本地候选仍会送到这里，但不能把悬浮窗重新显示出来。
+        if (!floatingSurfaceActive()) {
             syncVisibility()
             return
         }
@@ -213,21 +220,25 @@ class CandidatesView(
     }
 
     /**
-     * 虚拟键盘模式下 [handleEvents] 为 false，本地候选和翻译芯片仍可能回调到这里。
-     * 这时保持 GONE，不要盖住软键盘上的候选栏。
+     * 输入视图露出来时，本地候选和翻译芯片仍可能回调到这里。
+     * 这时保持 GONE，不要盖住屏幕键盘和聊天内容。
      */
     private fun syncVisibility() {
-        if (!handleEvents) {
-            // 虚拟键盘模式：窗口必须保持隐藏。GONE 之后本地候选仍可写入内部状态。
+        if (!floatingSurfaceActive()) {
             if (visibility != GONE) visibility = GONE
             return
         }
-        if (FloatingCandidateSurface.shouldShow(handleEvents, evaluateVisibility())) {
+        if (FloatingCandidateSurface.shouldShow(floatingSurfaceActive(), evaluateVisibility())) {
             visibility = VISIBLE
         } else {
             // RecyclerView won't update its items when ancestor view is GONE
             visibility = INVISIBLE
         }
+    }
+
+    /** 输入视图显隐变化后，按当前屏幕表面重算悬浮窗。 */
+    internal fun syncSurfaceVisibility() {
+        syncVisibility()
     }
 
     private fun updateUi() {
@@ -573,9 +584,11 @@ class CandidatesView(
     }
 
     override fun setVisibility(visibility: Int) {
-        // 软键盘模式下，触摸纠错、语音联想和晚到的翻译都可能请求显示悬浮窗。
+        // 屏幕键盘或候选栏还在时，触摸纠错、语音联想和晚到的翻译都可能请求显示悬浮窗。
         // 这里一律改成隐藏，避免竖排候选盖住聊天内容和按键。
-        val effective = if (FloatingCandidateSurface.blocksVisible(handleEvents, visibility == VISIBLE)) {
+        val effective = if (
+            FloatingCandidateSurface.blocksVisible(floatingSurfaceActive(), visibility == VISIBLE)
+        ) {
             GONE
         } else {
             visibility

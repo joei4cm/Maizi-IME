@@ -88,10 +88,11 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import org.fcitx.fcitx5.android.input.shortcut.ShortcutAction
+import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidateSurface
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
 import org.fcitx.fcitx5.android.input.effects.CommitEffectsOverlay
+import org.fcitx.fcitx5.android.input.shortcut.ShortcutAction
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.forceShowSelf
@@ -133,6 +134,21 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         private set
     private var inputView: InputView? = null
     private var candidatesView: CandidatesView? = null
+
+    /**
+     * 悬浮竖排候选只在物理键盘独占输入面时出现。
+     * 输入视图一露出来（屏幕键盘、候选栏、符号面板），就必须收起，否则会盖住聊天和按键。
+     */
+    internal fun allowsFloatingCandidates(): Boolean =
+        FloatingCandidateSurface.allows(
+            virtualKeyboard = inputDeviceMgr.isVirtualKeyboard,
+            inputViewVisible = inputView?.visibility == View.VISIBLE,
+        )
+
+    internal fun syncFloatingCandidateSurface() {
+        candidatesView?.syncSurfaceVisibility()
+    }
+
     internal var effectsOverlay: CommitEffectsOverlay? = null
 
     private val navbarMgr = NavigationBarManager()

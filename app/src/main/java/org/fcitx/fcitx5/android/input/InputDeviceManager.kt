@@ -30,10 +30,13 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
     private fun setupCandidatesViewEvents(isVirtual: Boolean) {
         val cv = candidatesView ?: return
         cv.handleEvents = !isVirtual
-        // hide CandidatesView when entering virtual keyboard mode,
-        // but preserve the visibility when entering physical keyboard mode (in case it's empty)
-        if (isVirtual) {
+        // 输入视图还露着（屏幕键盘或后来亮出的面板）时，悬浮窗必须收起。
+        // 物理键盘独占输入面时再按内容决定显示，空窗口保持原来的收起状态。
+        val inputViewVisible = inputView?.visibility == View.VISIBLE
+        if (isVirtual || inputViewVisible) {
             cv.visibility = View.GONE
+        } else {
+            cv.syncSurfaceVisibility()
         }
     }
 
