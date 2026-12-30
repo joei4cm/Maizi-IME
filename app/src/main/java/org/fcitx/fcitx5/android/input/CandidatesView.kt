@@ -30,6 +30,7 @@ import org.fcitx.fcitx5.android.input.bar.ui.ChipStripUi
 import org.fcitx.fcitx5.android.input.candidates.HardwareShortcutResolver
 import org.fcitx.fcitx5.android.input.candidates.LatinCandidate
 import org.fcitx.fcitx5.android.input.candidates.NumberKeyCandidatePick
+import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidateSurface
 import org.fcitx.fcitx5.android.input.candidates.floating.PagedCandidatesUi
 import org.fcitx.fcitx5.android.input.pinyin.pinyinSegments
 import org.fcitx.fcitx5.android.input.preedit.PreeditUi
@@ -79,12 +80,8 @@ class CandidatesView(
         TranslationChipHelper(service.lifecycleScope) { items ->
             translationChipItems = items
             refreshChips()
-            // 联网结果回来时可能只改了 chips，需要重新评估悬浮窗可见性
-            if (evaluateVisibility()) {
-                visibility = VISIBLE
-            } else if (visibility == VISIBLE) {
-                visibility = INVISIBLE
-            }
+            // 联网结果回来时可能只改了 chips。虚拟键盘模式下不能把悬浮窗重新显示出来。
+            syncVisibility()
         }
     }
 
@@ -178,6 +175,11 @@ class CandidatesView(
 
     /** 语音联想等本地候选：不经过引擎事件通道。 */
     fun presentLocalCandidates(data: FcitxEvent.PagedCandidateEvent.Data) {
+        // 软键盘模式的候选面是底部候选栏。本地候选仍会送到这里，但不能把悬浮窗重新显示出来。
+        if (!handleEvents) {
+            syncVisibility()
+            return
+        }
         handleFcitxEvent(FcitxEvent.PagedCandidateEvent(data))
     }
 
@@ -210,17 +212,30 @@ class CandidatesView(
                 inputPanel.auxDown.isNotEmpty()
     }
 
-    private fun updateUi() {
-        preeditUi.update(inputPanel)
-        preeditUi.root.visibility = if (showPreedit && preeditUi.visible) VISIBLE else GONE
-        refreshChips()
-        candidatesUi.update(paged, orientation)
-        if (evaluateVisibility()) {
+    /**
+     * 虚拟键盘模式下 [handleEvents] 为 false，本地候选和翻译芯片仍可能回调到这里。
+     * 这时保持 GONE，不要盖住软键盘上的候选栏。
+     */
+    private fun syncVisibility() {
+        if (!handleEvents) {
+            // 虚拟键盘模式：窗口必须保持隐藏。GONE 之后本地候选仍可写入内部状态。
+            if (visibility != GONE) visibility = GONE
+            return
+        }
+        if (FloatingCandidateSurface.shouldShow(handleEvents, evaluateVisibility())) {
             visibility = VISIBLE
         } else {
             // RecyclerView won't update its items when ancestor view is GONE
             visibility = INVISIBLE
         }
+    }
+
+    private fun updateUi() {
+        preeditUi.update(inputPanel)
+        preeditUi.root.visibility = if (showPreedit && preeditUi.visible) VISIBLE else GONE
+        refreshChips()
+        candidatesUi.update(paged, orientation)
+        syncVisibility()
     }
 
     private fun refreshChips() {
@@ -558,10 +573,17 @@ class CandidatesView(
     }
 
     override fun setVisibility(visibility: Int) {
-        if (visibility != VISIBLE) {
+        // 软键盘模式下，触摸纠错、语音联想和晚到的翻译都可能请求显示悬浮窗。
+        // 这里一律改成隐藏，避免竖排候选盖住聊天内容和按键。
+        val effective = if (FloatingCandidateSurface.blocksVisible(handleEvents, visibility == VISIBLE)) {
+            GONE
+        } else {
+            visibility
+        }
+        if (effective != VISIBLE) {
             touchEventReceiverWindow.dismiss()
         }
-        super.setVisibility(visibility)
+        super.setVisibility(effective)
     }
 
     override fun onDetachedFromWindow() {
