@@ -30,6 +30,7 @@ import org.fcitx.fcitx5.android.input.bar.ui.ChipStripUi
 import org.fcitx.fcitx5.android.input.candidates.HardwareShortcutResolver
 import org.fcitx.fcitx5.android.input.candidates.LatinCandidate
 import org.fcitx.fcitx5.android.input.candidates.NumberKeyCandidatePick
+import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidateSurface
 import org.fcitx.fcitx5.android.input.candidates.floating.PagedCandidatesUi
 import org.fcitx.fcitx5.android.input.pinyin.pinyinSegments
 import org.fcitx.fcitx5.android.input.preedit.PreeditUi
@@ -79,12 +80,8 @@ class CandidatesView(
         TranslationChipHelper(service.lifecycleScope) { items ->
             translationChipItems = items
             refreshChips()
-            // 联网结果回来时可能只改了 chips，需要重新评估悬浮窗可见性
-            if (evaluateVisibility()) {
-                visibility = VISIBLE
-            } else if (visibility == VISIBLE) {
-                visibility = INVISIBLE
-            }
+            // 联网结果回来时可能只改了 chips。虚拟键盘模式下不能把悬浮窗重新显示出来。
+            syncVisibility()
         }
     }
 
@@ -210,17 +207,30 @@ class CandidatesView(
                 inputPanel.auxDown.isNotEmpty()
     }
 
-    private fun updateUi() {
-        preeditUi.update(inputPanel)
-        preeditUi.root.visibility = if (showPreedit && preeditUi.visible) VISIBLE else GONE
-        refreshChips()
-        candidatesUi.update(paged, orientation)
-        if (evaluateVisibility()) {
+    /**
+     * 虚拟键盘模式下 [handleEvents] 为 false，本地候选和翻译芯片仍可能回调到这里。
+     * 这时保持 GONE，不要盖住软键盘上的候选栏。
+     */
+    private fun syncVisibility() {
+        if (!handleEvents) {
+            // 虚拟键盘模式：窗口必须保持隐藏。GONE 之后本地候选仍可写入内部状态。
+            if (visibility != GONE) visibility = GONE
+            return
+        }
+        if (FloatingCandidateSurface.shouldShow(handleEvents, evaluateVisibility())) {
             visibility = VISIBLE
         } else {
             // RecyclerView won't update its items when ancestor view is GONE
             visibility = INVISIBLE
         }
+    }
+
+    private fun updateUi() {
+        preeditUi.update(inputPanel)
+        preeditUi.root.visibility = if (showPreedit && preeditUi.visible) VISIBLE else GONE
+        refreshChips()
+        candidatesUi.update(paged, orientation)
+        syncVisibility()
     }
 
     private fun refreshChips() {

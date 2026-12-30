@@ -9,6 +9,7 @@ import android.content.Context
 import android.graphics.Color
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -19,6 +20,7 @@ import org.fcitx.fcitx5.android.data.CandidateFrequency
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.CandidateFont
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.input.candidates.CandidateItemUi
 import org.fcitx.fcitx5.android.input.candidates.displayComment
 import splitties.dimensions.dp
 import splitties.views.backgroundColor
@@ -55,7 +57,6 @@ class LabeledCandidateItemUi(
         setTextColor(theme.candidateCommentColor)
         visibility = View.GONE
         backgroundColor = Color.TRANSPARENT
-        maxWidth = ctx.dp(org.fcitx.fcitx5.android.input.candidates.CandidateItemUi.COMMENT_MAX_WIDTH_DP)
         ellipsize = android.text.TextUtils.TruncateAt.END
         isSingleLine = true
     }
@@ -69,7 +70,11 @@ class LabeledCandidateItemUi(
         add(comment, lParams(wrapContent, wrapContent))
     }
 
-    fun update(candidate: CandidateWord, active: Boolean) {
+    /**
+     * [stretchComment] 为竖排：注释跟窗口同宽，拼音不会被横向候选栏的 56dp 上限裁成「zhen…」。
+     * 横排仍限制宽度，避免一条长注释把后面的候选挤出窗口。
+     */
+    fun update(candidate: CandidateWord, active: Boolean, stretchComment: Boolean = false) {
         val prefs = AppPrefs.getInstance().candidateBar
         val baseFg = if (prefs.candidateFrequencyColor.getValue()) {
             CandidateFrequency.colorFor(
@@ -109,6 +114,18 @@ class LabeledCandidateItemUi(
             comment.visibility = View.VISIBLE
             comment.text = hint
             comment.setTextColor(altFg)
+            comment.maxWidth = if (stretchComment) {
+                Int.MAX_VALUE
+            } else {
+                ctx.dp(CandidateItemUi.COMMENT_MAX_WIDTH_DP)
+            }
+            comment.layoutParams = comment.layoutParams.apply {
+                width = if (stretchComment) {
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                } else {
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                }
+            }
         } else {
             comment.visibility = View.GONE
             comment.text = ""
