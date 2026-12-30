@@ -175,6 +175,11 @@ class CandidatesView(
 
     /** 语音联想等本地候选：不经过引擎事件通道。 */
     fun presentLocalCandidates(data: FcitxEvent.PagedCandidateEvent.Data) {
+        // 软键盘模式的候选面是底部候选栏。本地候选仍会送到这里，但不能把悬浮窗重新显示出来。
+        if (!handleEvents) {
+            syncVisibility()
+            return
+        }
         handleFcitxEvent(FcitxEvent.PagedCandidateEvent(data))
     }
 
@@ -568,10 +573,17 @@ class CandidatesView(
     }
 
     override fun setVisibility(visibility: Int) {
-        if (visibility != VISIBLE) {
+        // 软键盘模式下，触摸纠错、语音联想和晚到的翻译都可能请求显示悬浮窗。
+        // 这里一律改成隐藏，避免竖排候选盖住聊天内容和按键。
+        val effective = if (FloatingCandidateSurface.blocksVisible(handleEvents, visibility == VISIBLE)) {
+            GONE
+        } else {
+            visibility
+        }
+        if (effective != VISIBLE) {
             touchEventReceiverWindow.dismiss()
         }
-        super.setVisibility(visibility)
+        super.setVisibility(effective)
     }
 
     override fun onDetachedFromWindow() {

@@ -14,4 +14,11 @@ package org.fcitx.fcitx5.android.input.candidates.floating
 object FloatingCandidateSurface {
     fun shouldShow(handleEvents: Boolean, hasContent: Boolean): Boolean =
         handleEvents && hasContent
+
+    /**
+     * 软键盘模式下，任何把悬浮窗设成可见的请求都改成隐藏。
+     * 物理键盘模式原样放行，由调用方决定显示还是收起。
+     */
+    fun blocksVisible(handleEvents: Boolean, requestedVisible: Boolean): Boolean =
+        !handleEvents && requestedVisible
 }

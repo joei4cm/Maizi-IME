@@ -21,4 +21,11 @@ class FloatingCandidateSurfaceTest {
         assertTrue(FloatingCandidateSurface.shouldShow(handleEvents = true, hasContent = true))
         assertFalse(FloatingCandidateSurface.shouldShow(handleEvents = true, hasContent = false))
     }
+
+    @Test
+    fun softKeyboardRejectsAnyRequestToShowTheFloatingWindow() {
+        assertTrue(FloatingCandidateSurface.blocksVisible(handleEvents = false, requestedVisible = true))
+        assertFalse(FloatingCandidateSurface.blocksVisible(handleEvents = false, requestedVisible = false))
+        assertFalse(FloatingCandidateSurface.blocksVisible(handleEvents = true, requestedVisible = true))
+    }
 }
