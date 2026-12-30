@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -23,7 +24,9 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
 import org.fcitx.fcitx5.android.ui.common.withLoadingDialog
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.utils.AppUtil
+import org.fcitx.fcitx5.android.utils.navigateWithAnim
 import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.buildDocumentsProviderIntent
 import org.fcitx.fcitx5.android.utils.buildPrimaryStorageIntent
@@ -98,6 +101,30 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
 
     override fun onPreferenceUiCreated(screen: PreferenceScreen) {
         val ctx = requireContext()
+        fun link(key: String, title: Int, summary: Int, route: SettingsRoute) {
+            screen.addPreference(Preference(ctx).apply {
+                this.key = key
+                this.title = getString(title)
+                this.summary = getString(summary)
+                isIconSpaceReserved = false
+                widgetLayoutResource = R.layout.preference_widget_chevron
+                setOnPreferenceClickListener {
+                    navigateWithAnim(route)
+                    true
+                }
+            })
+        }
+        link("advanced_global_config", R.string.global_options, R.string.settings_summary_global_options, SettingsRoute.GlobalConfig)
+        link("advanced_addons", R.string.addons, R.string.settings_summary_addons, SettingsRoute.AddonList)
+        link("advanced_lab", R.string.lab, R.string.settings_summary_lab, SettingsRoute.Lab)
+        if (AppPrefs.getInstance().internal.appDisplayNameUnlocked.getValue()) {
+            link(
+                "advanced_display_name",
+                R.string.app_display_name,
+                R.string.app_display_name_summary,
+                SettingsRoute.AppDisplayName,
+            )
+        }
         screen.addPreference(
             R.string.browse_user_data_dir,
             onClick = {

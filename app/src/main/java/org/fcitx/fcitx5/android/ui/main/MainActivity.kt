@@ -84,10 +84,18 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         // always show toolbar back arrow icon
         // https://android.googlesource.com/platform/frameworks/support/+/32e643112d0217619237a0d7101b50919c6caf51/navigation/navigation-ui/src/main/java/androidx/navigation/ui/AbstractAppBarOnDestinationChangedListener.kt#80
-        binding.toolbar.navigationIcon = DrawerArrowDrawable(this).apply { progress = 1f }
-        // 主标题、副标题各压一档，两层头部别互相抢视觉。
+        val titleColor = styledColor(android.R.attr.textColorPrimary)
+        val subtitleColor = styledColor(android.R.attr.textColorSecondary)
+        binding.toolbar.navigationIcon = DrawerArrowDrawable(this).apply {
+            progress = 1f
+            color = titleColor
+        }
+        // 主标题、副标题各压一档，两层头部别互相抢视觉。Appearance first, then color,
+        // because setTitleTextAppearance replaces the text color.
         binding.toolbar.setTitleTextAppearance(this, R.style.TextAppearance_Toolbar_Title)
         binding.toolbar.setSubtitleTextAppearance(this, R.style.TextAppearance_Toolbar_Subtitle)
+        binding.toolbar.setTitleTextColor(titleColor)
+        binding.toolbar.setSubtitleTextColor(subtitleColor)
         // logo 与标题之间留白，别贴在一起。
         binding.toolbar.setTitleMarginStart(dp(20))
         // show menu icon and other action icons on toolbar
@@ -108,9 +116,6 @@ class MainActivity : AppCompatActivity() {
         viewModel.toolbarTitle.observe(this) {
             binding.toolbar.title = it
         }
-        viewModel.toolbarShadow.observe(this) {
-            binding.toolbar.elevation = dp(if (it) 4f else 0f)
-        }
         navController.addOnDestinationChangedListener { _, dest, _ ->
             // 主页导航栏：图标 + 应用名（标题行）+ 版本·布局（副标题行）；子页还原成页面标题。
             // 键盘预设改完返回主页时这个回调会重跑一次，所以不用另找刷新时机。
@@ -126,11 +131,6 @@ class MainActivity : AppCompatActivity() {
             refreshToolbarHeight(binding.toolbar)
             // 「切换键盘预设」按钮仅主页显示。
             homePresetMenuItem?.isVisible = dest.hasRoute<SettingsRoute.Index>()
-            if (dest.hasRoute<SettingsRoute.Theme>()) {
-                viewModel.disableToolbarShadow()
-            } else {
-                viewModel.enableToolbarShadow()
-            }
         }
         processIntent(intent)
         checkNotificationPermission()

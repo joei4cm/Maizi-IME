@@ -25,14 +25,13 @@ import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsNavPreference
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.update.UpdateChecker
 import org.fcitx.fcitx5.android.update.UpdateInfo
 import org.fcitx.fcitx5.android.update.UpdateManager
 import org.fcitx.fcitx5.android.utils.addCategory
-import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
-import org.fcitx.fcitx5.android.utils.setup
 import timber.log.Timber
 
 class MainFragment : PaddingPreferenceFragment() {
@@ -69,13 +68,25 @@ class MainFragment : PaddingPreferenceFragment() {
         maybeAutoCheck()
     }
 
+    private var pinyinEnginePref: Preference? = null
+    private var screenKeyboardPref: Preference? = null
+
     private fun PreferenceCategory.addDestinationPreference(
         @StringRes title: Int,
         @DrawableRes icon: Int,
-        route: SettingsRoute
+        route: SettingsRoute? = null,
+        summary: String? = null,
+        showChevron: Boolean = true,
+        onClick: (() -> Unit)? = null,
     ): Preference {
-        val pref = Preference(context).apply {
-            setup(title = context.getString(title), icon = icon) { navigateWithAnim(route) }
+        val pref = SettingsNavPreference(context, showChevron).apply {
+            setTitle(title)
+            setSummary(summary)
+            setIcon(icon)
+            setOnPreferenceClickListener {
+                if (onClick != null) onClick() else route?.let { navigateWithAnim(it) }
+                true
+            }
         }
         addPreference(pref)
         return pref
@@ -83,147 +94,136 @@ class MainFragment : PaddingPreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
-            addCategory("Fcitx") {
-                addDestinationPreference(
-                    R.string.global_options,
-                    R.drawable.ic_baseline_tune_24,
-                    SettingsRoute.GlobalConfig
+            addCategory(R.string.settings_group_input) {
+                pinyinEnginePref = addDestinationPreference(
+                    R.string.pinyin_engine,
+                    R.drawable.ic_baseline_spellcheck_24,
+                    SettingsRoute.PinyinEngine,
+                    currentPinyinEngineSummary(),
                 )
                 addDestinationPreference(
                     R.string.input_methods,
-                    R.drawable.ic_baseline_language_24,
-                    SettingsRoute.InputMethodList
-                )
-                addDestinationPreference(
-                    R.string.pinyin_engine,
-                    R.drawable.ic_baseline_language_24,
-                    SettingsRoute.PinyinEngine
-                )
-                addDestinationPreference(
-                    R.string.addons,
-                    R.drawable.ic_baseline_extension_24,
-                    SettingsRoute.AddonList
+                    R.drawable.ic_baseline_view_module_24,
+                    SettingsRoute.InputMethodList,
                 )
                 addDestinationPreference(
                     R.string.dictionary,
                     R.drawable.ic_baseline_library_books_24,
-                    SettingsRoute.Dictionary
+                    SettingsRoute.Dictionary,
+                )
+                addDestinationPreference(
+                    R.string.plugins,
+                    R.drawable.ic_baseline_extension_24,
+                    SettingsRoute.Plugin,
                 )
             }
-            addCategory("Android") {
-                addDestinationPreference(
-                    R.string.theme,
-                    R.drawable.ic_baseline_palette_24,
-                    SettingsRoute.Theme
-                )
-                addDestinationPreference(
+            addCategory(R.string.settings_group_keyboard) {
+                screenKeyboardPref = addDestinationPreference(
                     R.string.virtual_keyboard,
                     R.drawable.ic_baseline_keyboard_24,
-                    SettingsRoute.VirtualKeyboard
+                    SettingsRoute.VirtualKeyboard,
+                    currentScreenKeyboardSummary(),
                 )
                 addDestinationPreference(
                     R.string.hardware_keyboard,
-                    R.drawable.ic_baseline_keyboard_24,
-                    SettingsRoute.HardwareKeyboard
+                    R.drawable.ic_baseline_keyboard_tab_24,
+                    SettingsRoute.HardwareKeyboard,
                 )
                 addDestinationPreference(
                     R.string.shortcut_keys,
-                    R.drawable.ic_baseline_keyboard_tab_24,
-                    SettingsRoute.ShortcutKeys
+                    R.drawable.ic_baseline_space_bar_24,
+                    SettingsRoute.ShortcutKeys,
                 )
-                addDestinationPreference(
-                    R.string.voice_input,
-                    R.drawable.ic_baseline_mic_24,
-                    SettingsRoute.VoiceInput
-                )
-                addDestinationPreference(
-                    R.string.custom_keyboard,
-                    R.drawable.ic_baseline_keyboard_24,
-                    SettingsRoute.CustomKeyboard
-                )
-                addDestinationPreference(
-                    R.string.panel_cycle_settings,
-                    R.drawable.ic_baseline_view_module_24,
-                    SettingsRoute.PanelCycle
-                )
-                addDestinationPreference(
-                    R.string.input_effects,
-                    R.drawable.ic_baseline_auto_awesome_24,
-                    SettingsRoute.Effects
-                )
-                addDestinationPreference(
-                    R.string.candidates_window,
-                    R.drawable.ic_baseline_list_alt_24,
-                    SettingsRoute.CandidatesWindow
-                )
+            }
+            addCategory(R.string.settings_group_candidates) {
                 addDestinationPreference(
                     R.string.candidate_bar_options,
                     R.drawable.ic_baseline_list_alt_24,
-                    SettingsRoute.CandidateBar
+                    SettingsRoute.CandidateBar,
                 )
                 addDestinationPreference(
-                    R.string.translation_settings,
-                    R.drawable.ic_baseline_language_24,
-                    SettingsRoute.Translation
-                )
-                addDestinationPreference(
-                    R.string.clipboard,
-                    R.drawable.ic_clipboard,
-                    SettingsRoute.Clipboard
+                    R.string.theme,
+                    R.drawable.ic_baseline_palette_24,
+                    SettingsRoute.Theme,
                 )
                 addDestinationPreference(
                     R.string.emoji_and_symbols,
                     R.drawable.ic_baseline_emoji_symbols_24,
-                    SettingsRoute.Symbol
+                    SettingsRoute.Symbol,
+                )
+            }
+            addCategory(R.string.settings_group_assist) {
+                addDestinationPreference(
+                    R.string.voice_input,
+                    R.drawable.ic_baseline_mic_24,
+                    SettingsRoute.VoiceInput,
                 )
                 addDestinationPreference(
-                    R.string.plugins,
-                    R.drawable.ic_baseline_android_24,
-                    SettingsRoute.Plugin
+                    R.string.translation_settings,
+                    R.drawable.ic_baseline_language_24,
+                    SettingsRoute.Translation,
                 )
+                addDestinationPreference(
+                    R.string.clipboard,
+                    R.drawable.ic_clipboard,
+                    SettingsRoute.Clipboard,
+                )
+            }
+            addCategory(R.string.settings_group_more) {
                 addDestinationPreference(
                     R.string.advanced,
-                    R.drawable.ic_baseline_more_horiz_24,
-                    SettingsRoute.Advanced
-                )
-                if (AppPrefs.getInstance().internal.appDisplayNameUnlocked.getValue()) {
-                    addDestinationPreference(
-                        R.string.app_display_name,
-                        R.drawable.ic_baseline_text_format_24,
-                        SettingsRoute.AppDisplayName
-                    )
-                }
-                addDestinationPreference(
-                    R.string.lab,
-                    R.drawable.ic_baseline_science_24,
-                    SettingsRoute.Lab
+                    R.drawable.ic_baseline_tune_24,
+                    SettingsRoute.Advanced,
                 )
             }
             addCategory(R.string.about) {
-                isIconSpaceReserved = false
-                val pref = Preference(requireContext()).apply {
-                    setup(
-                        title = getString(R.string.check_update),
-                        icon = R.drawable.ic_baseline_sync_24
-                    ) { checkForUpdates(manual = true) }
-                    setSummary(R.string.update_status_unknown)
-                }
-                checkUpdatePref = pref
-                addPreference(pref)
-                addPreference(
+                checkUpdatePref = addDestinationPreference(
+                    R.string.check_update,
+                    R.drawable.ic_baseline_sync_24,
+                    summary = getString(R.string.update_status_unknown),
+                    showChevron = false,
+                    onClick = { checkForUpdates(manual = true) },
+                )
+                addDestinationPreference(
                     R.string.about_app,
+                    R.drawable.ic_baseline_info_24,
+                    SettingsRoute.About,
                     BuildConfig.VERSION_NAME,
-                    R.drawable.ic_baseline_info_24
-                ) {
-                    navigateWithAnim(SettingsRoute.About)
-                }
+                )
                 addDestinationPreference(
                     R.string.changelog,
-                    R.drawable.ic_baseline_list_alt_24,
-                    SettingsRoute.Changelog
+                    R.drawable.ic_baseline_text_format_24,
+                    SettingsRoute.Changelog,
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pinyinEnginePref?.summary = currentPinyinEngineSummary()
+        screenKeyboardPref?.summary = currentScreenKeyboardSummary()
+        if (awaitingInstallPermission) {
+            if (UpdateManager.isInstallPermissionGranted(requireContext())) {
+                awaitingInstallPermission = false
+                installDownloadedApk()
+            } else {
+                // Came back from settings but still denied — stop retrying and let the
+                // user re-trigger from the update dialog if they change their mind.
+                awaitingInstallPermission = false
+                Toast.makeText(requireContext(), R.string.install_permission_denied, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun currentPinyinEngineSummary(): String {
+        val kind = AppPrefs.getInstance().hardwareKeyboard.pinyinEngine.getValue()
+        return getString(kind.shortRes)
+    }
+
+    private fun currentScreenKeyboardSummary(): String {
+        val layout = AppPrefs.getInstance().keyboard.virtualLayout.getValue()
+        return getString(layout.stringRes)
     }
 
     // ============ Online update logic ============
@@ -416,19 +416,5 @@ class MainFragment : PaddingPreferenceFragment() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (awaitingInstallPermission) {
-            if (UpdateManager.isInstallPermissionGranted(requireContext())) {
-                awaitingInstallPermission = false
-                installDownloadedApk()
-            } else {
-                // Came back from settings but still denied — stop retrying and let the
-                // user re-trigger from the update dialog if they change their mind.
-                awaitingInstallPermission = false
-                Toast.makeText(requireContext(), R.string.install_permission_denied, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
 
 }

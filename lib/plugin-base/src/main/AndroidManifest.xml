@@ -6,7 +6,7 @@
         because it's defined in AndroidPluginAppConventionPlugin
     -->
     <queries>
-        <package android:name="tapfeet.ime" />
+        <package android:name="mz.ime" />
     </queries>
 
     <!-- permission required to request self-uninstall -->

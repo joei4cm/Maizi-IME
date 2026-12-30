@@ -21,18 +21,18 @@ class AndroidPluginAppConventionPlugin : Plugin<Project> {
             }
             buildTypes {
                 release {
-                    buildConfigField("String", "MAIN_APPLICATION_ID", "\"tapfeet.ime\"")
+                    buildConfigField("String", "MAIN_APPLICATION_ID", "\"mz.ime\"")
                     addManifestPlaceholders(
                         mapOf(
-                            "mainApplicationId" to "tapfeet.ime",
+                            "mainApplicationId" to "mz.ime",
                         )
                     )
                 }
                 debug {
-                    buildConfigField("String", "MAIN_APPLICATION_ID", "\"tapfeet.ime.debug\"")
+                    buildConfigField("String", "MAIN_APPLICATION_ID", "\"mz.ime.debug\"")
                     addManifestPlaceholders(
                         mapOf(
-                            "mainApplicationId" to "tapfeet.ime.debug",
+                            "mainApplicationId" to "mz.ime.debug",
                         )
                     )
                 }

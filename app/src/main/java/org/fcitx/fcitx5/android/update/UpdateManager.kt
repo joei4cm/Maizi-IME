@@ -37,7 +37,7 @@ object UpdateManager {
 
     private const val AUTHORITY_SUFFIX = ".update.fileprovider"
     private const val DOWNLOAD_SUBDIR = "updates"
-    private const val APK_NAME = "tapfeet-update.apk"
+    private const val APK_NAME = "mz-update.apk"
 
     // Progress callbacks are dispatched on the main looper so callers can touch views directly.
     // Delivering them on the IO thread used to throw CalledFromWrongThreadException inside the

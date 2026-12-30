@@ -27,6 +27,7 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             title = getString(R.string.theme)
             summary = getString(R.string.virtual_keyboard_theme_summary)
             isIconSpaceReserved = false
+            widgetLayoutResource = R.layout.preference_widget_chevron
             order = -100
             setOnPreferenceClickListener {
                 navigateWithAnim(SettingsRoute.Theme)
@@ -34,6 +35,27 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             }
         }
         screen.addPreference(theme)
+        screen.addPreference(linkPreference(
+            "virtual_keyboard_custom_link",
+            R.string.custom_keyboard,
+            R.string.settings_summary_custom_keyboard,
+            SettingsRoute.CustomKeyboard,
+            -99,
+        ))
+        screen.addPreference(linkPreference(
+            "virtual_keyboard_panel_link",
+            R.string.panel_cycle_settings,
+            R.string.settings_summary_panel_cycle,
+            SettingsRoute.PanelCycle,
+            -98,
+        ))
+        screen.addPreference(linkPreference(
+            "virtual_keyboard_effects_link",
+            R.string.input_effects,
+            R.string.settings_summary_effects,
+            SettingsRoute.Effects,
+            -97,
+        ))
 
         val hw = AppPrefs.getInstance().hardwareKeyboard
         val englishCat = PreferenceCategory(requireContext()).apply {
@@ -76,5 +98,24 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         }
         englishCat.addPreference(modePref)
         englishCat.addPreference(insertSpace)
+    }
+
+    private fun linkPreference(
+        key: String,
+        title: Int,
+        summary: Int,
+        route: SettingsRoute,
+        order: Int,
+    ): Preference = Preference(requireContext()).apply {
+        this.key = key
+        this.title = getString(title)
+        this.summary = getString(summary)
+        isIconSpaceReserved = false
+        widgetLayoutResource = R.layout.preference_widget_chevron
+        this.order = order
+        setOnPreferenceClickListener {
+            navigateWithAnim(route)
+            true
+        }
     }
 }

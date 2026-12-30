@@ -4,8 +4,8 @@
   ~ SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
   -->
 <!--
-  Group header: small accented uppercase-ish label with generous space above, the
-  pattern mainstream settings screens use to break a long list into sections.
+  Group header: quiet section label with space above, so a long list breaks into
+  groups without a loud accent color.
   Keeps the id contract of androidx's preference_category_material.xml.
   -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -14,11 +14,11 @@
     android:orientation="horizontal"
     android:baselineAligned="false"
     android:gravity="center_vertical"
-    android:paddingStart="20dp"
-    android:paddingLeft="20dp"
-    android:paddingEnd="16dp"
-    android:paddingRight="16dp"
-    android:paddingTop="26dp"
+    android:paddingStart="4dp"
+    android:paddingLeft="4dp"
+    android:paddingEnd="8dp"
+    android:paddingRight="8dp"
+    android:paddingTop="22dp"
     android:paddingBottom="8dp">
 
     <TextView

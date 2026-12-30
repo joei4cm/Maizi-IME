@@ -18,6 +18,8 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
 import org.fcitx.fcitx5.android.data.theme.CandidateFont
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.utils.navigateWithAnim
 
 class CandidateBarSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().candidateBar) {
 
@@ -56,6 +58,17 @@ class CandidateBarSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInsta
         }
         fontStatusPref = fontStatus
         refreshFontStatus()
+        screen.addPreference(Preference(ctx).apply {
+            key = "candidate_window_link"
+            title = getString(R.string.candidates_window)
+            summary = getString(R.string.settings_summary_candidates_window)
+            isIconSpaceReserved = false
+            widgetLayoutResource = R.layout.preference_widget_chevron
+            setOnPreferenceClickListener {
+                navigateWithAnim(SettingsRoute.CandidatesWindow)
+                true
+            }
+        })
         screen.addPreference(fontStatus)
         screen.addPreference(Preference(ctx).apply {
             key = "candidate_font_import"

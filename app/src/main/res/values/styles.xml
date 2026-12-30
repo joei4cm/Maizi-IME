@@ -87,11 +87,11 @@
         <item name="android:textSize">13sp</item>
     </style>
 
-    <!-- Small accented label: the cue that a new section starts here. -->
+    <!-- Quiet section label. Color comes from the page palette, not the accent. -->
     <style name="TextAppearance.Settings.Category" parent="TextAppearance.AppCompat.Caption">
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">?attr/colorAccent</item>
+        <item name="android:textColor">@color/settings_category</item>
     </style>
 
 </resources>

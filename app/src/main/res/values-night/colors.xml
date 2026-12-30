@@ -5,8 +5,11 @@
     <color name="settings_page_bg">#000000</color>
     <color name="card_bg">#1C1C1E</color>
     <color name="card_stroke">#3A3A3C</color>
+    <color name="settings_icon_well">#3A3224</color>
+    <color name="settings_icon">#F3E2B8</color>
+    <color name="settings_category">#C4B49A</color>
 
     <!-- Tab bar text (dark): see values/colors.xml — explicit colors, no theme-attr resolve. -->
     <color name="tab_text_default">#D1D1D6</color>
-    <color name="tab_text_selected">#0A84FF</color>
+    <color name="tab_text_selected">#F3E2B8</color>
 </resources>

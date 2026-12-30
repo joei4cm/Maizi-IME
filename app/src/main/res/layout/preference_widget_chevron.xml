@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-License-Identifier: LGPL-2.1-or-later
+  ~ SPDX-FileCopyrightText: Copyright 2026 TapFeet Contributors
+  -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="20dp"
+    android:layout_height="20dp"
+    android:contentDescription="@null"
+    android:importantForAccessibility="no"
+    android:src="@drawable/ic_baseline_keyboard_arrow_right_24"
+    android:tint="?android:attr/textColorSecondary" />

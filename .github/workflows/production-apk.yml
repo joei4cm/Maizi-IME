@@ -130,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.ver.outputs.version }}"
-          dest="app/build/outputs/apk/release/tapfeet.ime-${version}.apk"
+          dest="app/build/outputs/apk/release/mz.ime-${version}.apk"
           shopt -s nullglob
           apks=(app/build/outputs/apk/release/*.apk)
           if [ "${#apks[@]}" -eq 0 ]; then
@@ -145,8 +145,8 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: tapfeet-${{ steps.ver.outputs.version }}
-          path: app/build/outputs/apk/release/tapfeet.ime-${{ steps.ver.outputs.version }}.apk
+          name: mz-${{ steps.ver.outputs.version }}
+          path: app/build/outputs/apk/release/mz.ime-${{ steps.ver.outputs.version }}.apk
           if-no-files-found: error
 
       - name: Append build footer to release notes
@@ -166,7 +166,7 @@ jobs:
           prerelease: false
           make_latest: true
           target_commitish: ${{ github.sha }}
-          files: app/build/outputs/apk/release/tapfeet.ime-${{ steps.ver.outputs.version }}.apk
+          files: app/build/outputs/apk/release/mz.ime-${{ steps.ver.outputs.version }}.apk
           body_path: release-notes.md
 
       - name: Remove rolling ci-production release
