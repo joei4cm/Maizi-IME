@@ -6,7 +6,6 @@ package org.fcitx.fcitx5.android.ui.main.settings.behavior
 
 import android.os.Bundle
 import android.view.View
-import androidx.annotation.Keep
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -17,7 +16,6 @@ import androidx.preference.PreferenceScreen
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
-import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
 import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
 import org.fcitx.fcitx5.android.data.voice.VoiceModelManager
@@ -26,150 +24,147 @@ import org.fcitx.fcitx5.android.utils.toast
 
 class VoiceSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().voice) {
 
-    private var statusPref: Preference? = null
-    private var downloadPref: Preference? = null
-    private var deletePref: Preference? = null
-
-    @Keep
-    private val asrKindListener = ManagedPreference.OnChangeListener<VoiceAsrKind> { _, _ ->
-        updateUi(VoiceModelManager.state.value)
-    }
+    private val modelPrefs = mutableMapOf<VoiceAsrKind, Preference>()
 
     override fun onPreferenceUiCreated(screen: PreferenceScreen) {
         val ctx = screen.context
         val cat = PreferenceCategory(ctx).apply {
             setTitle(R.string.voice_model_management)
             isIconSpaceReserved = false
-            // 排在引擎相关偏好之后
             order = 10_000
         }
         screen.addPreference(cat)
 
-        statusPref = Preference(ctx).apply {
-            setup(ctx.getString(R.string.voice_model_status))
-            isSelectable = false
-            order = 10_010
+        VoiceAsrKind.entries.forEachIndexed { index, kind ->
+            val pref = Preference(ctx).apply {
+                setup(ctx.getString(kind.stringRes), icon = R.drawable.ic_baseline_mic_24) {
+                    onModelClicked(kind)
+                }
+                order = 10_010 + index
+            }
+            modelPrefs[kind] = pref
+            cat.addPreference(pref)
         }
-        cat.addPreference(statusPref!!)
-
-        downloadPref = Preference(ctx).apply {
-            setup(
-                ctx.getString(R.string.voice_model_download),
-                icon = R.drawable.ic_baseline_mic_24,
-            ) { onDownloadClicked() }
-            order = 10_020
-        }
-        cat.addPreference(downloadPref!!)
-
-        deletePref = Preference(ctx).apply {
-            setup(
-                ctx.getString(R.string.voice_model_delete),
-                icon = R.drawable.ic_baseline_delete_24,
-            ) { onDeleteClicked() }
-            order = 10_030
-        }
-        cat.addPreference(deletePref!!)
-
-        updateUi(VoiceModelManager.state.value)
+        updateUi(VoiceModelManager.catalog.value)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        AppPrefs.getInstance().voice.voiceAsrKind.registerOnChangeListener(asrKindListener)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                VoiceModelManager.state.collect { updateUi(it) }
+                VoiceModelManager.catalog.collect { updateUi(it) }
             }
         }
     }
 
-    override fun onDestroyView() {
-        AppPrefs.getInstance().voice.voiceAsrKind.unregisterOnChangeListener(asrKindListener)
-        super.onDestroyView()
-    }
-
-    private fun updateUi(state: VoiceModelManager.State) {
+    private fun updateUi(catalog: VoiceModelManager.Catalog) {
         val ctx = context ?: return
-        val kind = VoiceModelManager.selectedKind()
-        val mb = kind.approxSizeMb
-        when (state) {
-            VoiceModelManager.State.NotDownloaded -> {
-                statusPref?.summary = ctx.getString(R.string.voice_model_status_missing, mb)
-                downloadPref?.isEnabled = true
-                downloadPref?.summary = ctx.getString(R.string.voice_model_download_summary, mb)
-                deletePref?.isEnabled = false
-            }
-            is VoiceModelManager.State.Downloading -> {
-                val text = if (state.totalBytes > 0) {
-                    val pct = (state.downloadedBytes * 100 / state.totalBytes).toInt().coerceIn(0, 100)
-                    ctx.getString(R.string.voice_model_status_downloading, pct)
-                } else {
-                    ctx.getString(
-                        R.string.voice_model_status_downloading_bytes,
-                        state.downloadedBytes / (1024L * 1024L),
-                    )
-                }
-                statusPref?.summary = text
-                downloadPref?.isEnabled = false
-                downloadPref?.summary = text
-                deletePref?.isEnabled = false
-            }
-            VoiceModelManager.State.Ready -> {
-                statusPref?.summary = ctx.getString(
-                    R.string.voice_model_ready_size,
+        val busy = catalog.downloadingKind
+        for (kind in VoiceAsrKind.entries) {
+            val pref = modelPrefs[kind] ?: continue
+            val error = catalog.errors[kind]
+            pref.summary = when {
+                busy == kind -> downloadSummary(ctx, catalog)
+                VoiceModelManager.isReady(kind) -> ctx.getString(
+                    R.string.voice_model_row_ready,
                     formatSize(VoiceModelManager.modelSizeBytes(kind)),
                 )
-                downloadPref?.isEnabled = true
-                downloadPref?.summary = ctx.getString(R.string.voice_model_redownload_summary)
-                deletePref?.isEnabled = true
+                error != null -> ctx.getString(R.string.voice_model_row_error, error)
+                else -> ctx.getString(R.string.voice_model_row_missing, kind.approxSizeMb)
             }
-            is VoiceModelManager.State.Error -> {
-                statusPref?.summary = ctx.getString(R.string.voice_model_status_error, state.message)
-                downloadPref?.isEnabled = true
-                downloadPref?.summary = ""
-                deletePref?.isEnabled = VoiceModelManager.modelSizeBytes(kind) > 0
-            }
+            pref.isEnabled = busy == null || busy == kind
         }
     }
 
-    private fun onDownloadClicked() {
-        if (VoiceModelManager.isDownloadInProgress()) return
-        val mb = VoiceModelManager.selectedKind().approxSizeMb
-        when {
-            VoiceModelManager.isReady() -> {
-                // 已就绪：先删再下，等同重下
-                AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.voice_model_download)
-                    .setMessage(getString(R.string.voice_model_redownload_confirm, mb))
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        VoiceModelManager.deleteModel()
-                        startDownload()
-                    }
-                    .show()
-            }
-            else -> startDownload()
+    private fun downloadSummary(ctx: android.content.Context, catalog: VoiceModelManager.Catalog): String {
+        return if (catalog.totalBytes > 0) {
+            val pct = (catalog.downloadedBytes * 100 / catalog.totalBytes).toInt().coerceIn(0, 100)
+            ctx.getString(R.string.voice_model_status_downloading, pct)
+        } else {
+            ctx.getString(
+                R.string.voice_model_status_downloading_bytes,
+                catalog.downloadedBytes / (1024L * 1024L),
+            )
         }
     }
 
-    private fun startDownload() {
-        val mb = VoiceModelManager.selectedKind().approxSizeMb
-        requireContext().toast(getString(R.string.voice_input_model_download_start, mb))
+    private fun onModelClicked(kind: VoiceAsrKind) {
+        if (VoiceModelManager.isDownloadInProgress()) {
+            if (VoiceModelManager.catalog.value.downloadingKind != kind) {
+                context?.toast(R.string.voice_model_download_busy)
+            }
+            return
+        }
+        if (VoiceModelManager.isReady(kind)) {
+            showReadyActions(kind)
+        } else {
+            startDownload(kind)
+        }
+    }
+
+    private fun showReadyActions(kind: VoiceAsrKind) {
+        val ctx = context ?: return
+        val name = ctx.getString(kind.stringRes)
+        AlertDialog.Builder(ctx)
+            .setTitle(name)
+            .setItems(
+                arrayOf(
+                    ctx.getString(R.string.voice_model_redownload),
+                    ctx.getString(R.string.voice_model_delete),
+                )
+            ) { _, which ->
+                when (which) {
+                    0 -> confirmRedownload(kind)
+                    1 -> confirmDelete(kind)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmRedownload(kind: VoiceAsrKind) {
+        val ctx = context ?: return
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.voice_model_redownload)
+            .setMessage(
+                ctx.getString(
+                    R.string.voice_model_redownload_confirm,
+                    ctx.getString(kind.stringRes),
+                    kind.approxSizeMb,
+                )
+            )
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                VoiceModelManager.deleteModel(kind)
+                startDownload(kind)
+            }
+            .show()
+    }
+
+    private fun startDownload(kind: VoiceAsrKind) {
+        val ctx = context ?: return
+        ctx.toast(ctx.getString(R.string.voice_input_model_download_start, kind.approxSizeMb))
         VoiceModelManager.ensureDownloaded(
+            kind = kind,
             onSuccess = { context?.toast(R.string.voice_input_model_download_done) },
             onFailure = { context?.toast(R.string.voice_input_model_download_error) },
         )
     }
 
-    private fun onDeleteClicked() {
+    private fun confirmDelete(kind: VoiceAsrKind) {
         val ctx = context ?: return
-        val mb = VoiceModelManager.selectedKind().approxSizeMb
         AlertDialog.Builder(ctx)
             .setTitle(R.string.voice_model_delete)
-            .setMessage(getString(R.string.voice_model_delete_confirm, mb))
+            .setMessage(
+                ctx.getString(
+                    R.string.voice_model_delete_confirm,
+                    ctx.getString(kind.stringRes),
+                    kind.approxSizeMb,
+                )
+            )
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                VoiceModelManager.deleteModel()
+                VoiceModelManager.deleteModel(kind)
                 ctx.toast(R.string.voice_model_deleted)
             }
             .show()
