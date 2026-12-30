@@ -81,7 +81,7 @@ class LabeledCandidateItemUi(
             theme.candidateTextColor
         }
         val fg = if (active) {
-            CandidateFrequency.readableAccent(baseFg, theme.genericActiveBackgroundColor)
+            CandidateFrequency.preferredColor(theme.candidateTextColor, theme.accentKeyBackgroundColor)
         } else {
             baseFg
         }

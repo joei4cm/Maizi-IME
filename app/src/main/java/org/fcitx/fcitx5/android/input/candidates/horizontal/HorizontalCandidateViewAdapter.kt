@@ -102,8 +102,8 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateViewHolder {
         val ui = CandidateItemUi(parent.context, theme)
         ui.root.apply {
-            minimumWidth = dp(40)
-            setPaddingDp(10, 0, 10, 0)
+            minimumWidth = dp(28)
+            setPaddingDp(6, 0, 6, 0)
             layoutParams = FlexboxLayoutManager.LayoutParams(wrapContent, matchParent)
         }
         return CandidateViewHolder(ui)
@@ -114,7 +114,7 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
         val originalIndex = displayOrder[position]
         val isActive = highlightPreferred && originalIndex == 0
         // Extra padding only when Space commits this preferred word (Chinese).
-        val horizontalPaddingDp = if (isActive) 20 else 10
+        val horizontalPaddingDp = if (isActive) 10 else 6
         holder.ui.root.setPaddingDp(horizontalPaddingDp, 0, horizontalPaddingDp, 0)
         val prefs = AppPrefs.getInstance().candidateBar
         val showIndex = prefs.showCandidateIndex.getValue()

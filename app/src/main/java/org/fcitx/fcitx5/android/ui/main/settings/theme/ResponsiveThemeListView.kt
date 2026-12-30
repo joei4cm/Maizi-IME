@@ -12,9 +12,9 @@ import kotlin.math.max
 
 class ResponsiveThemeListView(context: Context) : RecyclerView(context) {
 
-    var itemWidth = dp(128)
-    var itemHeight = dp(92)
-    var minMargin = dp(16)
+    var itemWidth = dp(136)
+    var itemHeight = dp(118)
+    var minMargin = dp(10)
 
     private lateinit var grid: GridLayoutManager
 

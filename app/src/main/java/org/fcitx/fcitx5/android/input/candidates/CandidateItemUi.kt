@@ -49,7 +49,7 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
         const val ROW_HEIGHT_WITH_COMMENT_DP = 64
 
         /** 注释最长宽度。再长就省略，避免短汉字被「拼音 · 英 · 日」撑宽，一行只剩一个。 */
-        const val COMMENT_MAX_WIDTH_DP = 72
+        const val COMMENT_MAX_WIDTH_DP = 56
 
         fun rowHeightDp(showComment: Boolean): Int =
             if (showComment) ROW_HEIGHT_WITH_COMMENT_DP else ROW_HEIGHT_DP
@@ -100,7 +100,7 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
      * clipChildren off so a slightly oversized badge can peek into item padding.
      */
     private val content = view(::FrameLayout) {
-        val gutterStart = dp(7)
+        val gutterStart = dp(5)
         val gutterTop = dp(2)
         setPadding(gutterStart, gutterTop, 0, 0)
         clipToPadding = false
@@ -169,9 +169,9 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
         } else {
             theme.candidateTextColor
         }
-        // Preferred = readable accent (not white-on-chip); others keep theme / frequency color.
+        // 首选固定用主题强调色，方便一眼认出最准的那个；其余候选仍按词频着色。
         val textFg = if (isActive) {
-            CandidateFrequency.readableAccent(baseFg, theme.genericActiveBackgroundColor)
+            CandidateFrequency.preferredColor(theme.candidateTextColor, theme.accentKeyBackgroundColor)
         } else {
             baseFg
         }
