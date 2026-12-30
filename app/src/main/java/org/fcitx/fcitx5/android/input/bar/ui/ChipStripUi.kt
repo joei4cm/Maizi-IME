@@ -16,7 +16,9 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.horizontalLayout
-import splitties.views.padding
+import splitties.views.bottomPadding
+import splitties.views.horizontalPadding
+import splitties.views.topPadding
 
 class ChipStripUi(override val ctx: Context, private val theme: Theme) : Ui {
 
@@ -27,8 +29,8 @@ class ChipStripUi(override val ctx: Context, private val theme: Theme) : Ui {
     override val root = HorizontalScrollView(ctx).apply {
         isHorizontalScrollBarEnabled = false
         visibility = View.GONE
-        // 翻译芯片行给足高度，避免 13sp + 内边距被裁成半行。
-        minimumHeight = ctx.dp(36)
+        // 芯片行压到刚好放下 13sp，避免候选栏上面再叠一条过高的空边。
+        minimumHeight = ctx.dp(28)
         addView(
             row,
             android.view.ViewGroup.LayoutParams(
@@ -50,7 +52,9 @@ class ChipStripUi(override val ctx: Context, private val theme: Theme) : Ui {
                 typeface = CandidateFont.uiTypeface(ctx)
                 setTextColor(theme.candidateTextColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                padding = ctx.dp(8)
+                horizontalPadding = ctx.dp(8)
+                topPadding = ctx.dp(4)
+                bottomPadding = ctx.dp(4)
                 setOnClickListener { click() }
             })
         }

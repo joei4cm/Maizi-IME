@@ -43,16 +43,21 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
         const val ROW_HEIGHT_DP = 40
 
         /**
-         * 开启「显示注释/翻译」时的行高（dp）。
-         * 20sp 汉字 + ~10sp 注释 + 字体内边距，40dp 会把翻译底边裁掉。
+         * 开启「显示注释/翻译」时的默认行高（dp）。
+         * 20sp 汉字 + 10sp 注释，收紧字体内边距后 48dp 能放下，不再用 64dp。
          */
-        const val ROW_HEIGHT_WITH_COMMENT_DP = 64
+        const val ROW_HEIGHT_WITH_COMMENT_DP = 48
 
         /** 注释最长宽度。再长就省略，避免短汉字被「拼音 · 英 · 日」撑宽，一行只剩一个。 */
         const val COMMENT_MAX_WIDTH_DP = 56
 
-        fun rowHeightDp(showComment: Boolean): Int =
-            if (showComment) ROW_HEIGHT_WITH_COMMENT_DP else ROW_HEIGHT_DP
+        fun rowHeightDp(showComment: Boolean, textFontSize: Int = 20): Int {
+            val text = textFontSize.coerceIn(10, 32)
+            if (!showComment) return maxOf(ROW_HEIGHT_DP, text + 14)
+            val comment = maxOf(8, text / 2)
+            // 更大字号跟着加高，避免注释底边被裁掉。
+            return maxOf(ROW_HEIGHT_WITH_COMMENT_DP, text + comment + 12)
+        }
     }
 
     private val index = textView {
@@ -79,8 +84,9 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
     private val comment = textView {
         textSize = 10f
         isSingleLine = true
-        // Keep font padding so Latin gloss descenders (g/y/p) are not clipped.
-        includeFontPadding = true
+        // 关掉字体内边距，行高才能从 64dp 收回来。底边留 1dp，拉丁注释的 g/y/p 仍不被裁掉。
+        includeFontPadding = false
+        setPadding(0, 0, 0, dp(1))
         gravity = gravityCenter
         maxWidth = dp(COMMENT_MAX_WIDTH_DP)
         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -101,7 +107,7 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
      */
     private val content = view(::FrameLayout) {
         val gutterStart = dp(5)
-        val gutterTop = dp(2)
+        val gutterTop = dp(1)
         setPadding(gutterStart, gutterTop, 0, 0)
         clipToPadding = false
         clipChildren = false

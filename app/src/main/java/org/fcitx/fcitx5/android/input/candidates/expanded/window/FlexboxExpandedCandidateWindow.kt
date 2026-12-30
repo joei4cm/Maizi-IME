@@ -30,9 +30,11 @@ class FlexboxExpandedCandidateWindow :
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateViewHolder {
                 return super.onCreateViewHolder(parent, viewType).apply {
                     itemView.apply {
+                        val prefs = AppPrefs.getInstance().candidateBar
                         val rowH = dp(
                             CandidateItemUi.rowHeightDp(
-                                AppPrefs.getInstance().candidateBar.showCandidateComment.getValue()
+                                prefs.showCandidateComment.getValue(),
+                                prefs.candidateTextFontSize.getValue(),
                             )
                         )
                         minimumWidth = dp(CandidateItemUi.ROW_HEIGHT_DP)
