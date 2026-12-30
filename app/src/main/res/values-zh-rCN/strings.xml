@@ -587,7 +587,7 @@
     <string name="voice_language_ko">韩语</string>
     <string name="voice_language_yue">粤语</string>
     <string name="voice_asr_kind">识别引擎</string>
-    <string name="voice_asr_kind_streaming">流式 X-ASR（约 128 MB，默认；说到哪里打到哪里）</string>
+    <string name="voice_asr_kind_streaming">流式 X-ASR（约 128 MB，默认；中英文可以混着说）</string>
     <string name="voice_asr_kind_sensevoice">SenseVoice-Small（约 230 MB；结束时再校正一遍）</string>
     <string name="voice_asr_kind_qwen3">Qwen3-ASR 0.6B（约 940 MB，更准；结束时再校正一遍）</string>
     <string name="voice_input">语音输入</string>
