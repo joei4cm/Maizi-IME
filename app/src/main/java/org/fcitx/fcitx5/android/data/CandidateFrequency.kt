@@ -73,6 +73,9 @@ object CandidateFrequency {
      * or white highlight on a light theme), blending would fade dark glyphs toward white. Darken
      * the accent until it is no lighter than the base text.
      */
+    /** 首选候选使用主题强调色，浅色主题上会压暗到能看清。 */
+    fun preferredColor(base: Int, accent: Int): Int = readableAccent(base, accent)
+
     fun readableAccent(base: Int, accent: Int): Int {
         val ceiling = luminance(base) + 0.04
         var color = accent

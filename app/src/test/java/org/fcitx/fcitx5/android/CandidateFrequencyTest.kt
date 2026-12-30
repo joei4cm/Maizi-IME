@@ -91,4 +91,19 @@ class CandidateFrequencyTest {
         val accent = 0xFF5E97F6.toInt()
         assertEquals(accent, CandidateFrequency.readableAccent(base, accent))
     }
+
+    @Test
+    fun preferredColor_usesThemeAccentOnDarkText() {
+        val base = 0xFFFAFAFA.toInt()
+        val accent = 0xFF4285F4.toInt()
+        assertEquals(accent, CandidateFrequency.preferredColor(base, accent))
+    }
+
+    @Test
+    fun preferredColor_darkensAccentOnLightBar() {
+        val base = 0xFF212121.toInt()
+        val accent = 0xFF4285F4.toInt()
+        val color = CandidateFrequency.preferredColor(base, accent)
+        assertTrue(CandidateFrequency.luminance(color) <= CandidateFrequency.luminance(base) + 0.04)
+    }
 }

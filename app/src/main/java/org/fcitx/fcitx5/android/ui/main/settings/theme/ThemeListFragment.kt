@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.ui.main.settings.theme
 
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.Keep
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -156,8 +158,9 @@ class ThemeListFragment : Fragment() {
             id = View.generateViewId()
             text = ctx.getString(R.string.follow_system_day_night_theme)
             isChecked = followSystemDayNightTheme
-            setPadding(ctx.dp(16), ctx.dp(12), ctx.dp(16), ctx.dp(4))
+            setPadding(ctx.dp(16), ctx.dp(14), ctx.dp(16), ctx.dp(2))
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setTextColor(ContextCompat.getColor(ctx, R.color.tab_text_default))
             setOnCheckedChangeListener { _, checked ->
                 if (followSystemDayNightTheme == checked) return@setOnCheckedChangeListener
                 followSystemDayNightTheme = checked
@@ -173,7 +176,17 @@ class ThemeListFragment : Fragment() {
             text = ctx.getString(R.string.follow_system_day_night_theme_summary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(ctx.styledColor(android.R.attr.textColorSecondary))
-            setPadding(ctx.dp(16), 0, ctx.dp(16), ctx.dp(12))
+            setPadding(ctx.dp(16), 0, ctx.dp(16), ctx.dp(14))
+        }
+        val followCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = ctx.dp(14f)
+                setColor(ContextCompat.getColor(ctx, R.color.card_bg))
+                setStroke(ctx.dp(1), ContextCompat.getColor(ctx, R.color.card_stroke))
+            }
+            addView(followSystemSwitch)
+            addView(followSummary)
         }
 
         val list = ResponsiveThemeListView(ctx).apply {
@@ -188,19 +201,18 @@ class ThemeListFragment : Fragment() {
 
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ContextCompat.getColor(ctx, R.color.settings_page_bg))
+            setPadding(0, ctx.dp(8), 0, 0)
             addView(
-                followSystemSwitch,
+                followCard,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-            addView(
-                followSummary,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
+                ).apply {
+                    marginStart = ctx.dp(16)
+                    marginEnd = ctx.dp(16)
+                    bottomMargin = ctx.dp(4)
+                },
             )
             addView(list)
         }
