@@ -112,12 +112,35 @@ object VoiceModelManager {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /**
+     * 三个模型各自的下载进度。设置页按行展示，不依赖当前选中的识别引擎。
+     */
+    data class Catalog(
+        val downloadingKind: VoiceAsrKind? = null,
+        val downloadedBytes: Long = 0L,
+        val totalBytes: Long = 0L,
+        val errors: Map<VoiceAsrKind, String> = emptyMap(),
+        val generation: Int = 0,
+    )
+
     private val mutableState = MutableStateFlow<State>(State.NotDownloaded)
     val state: StateFlow<State>
         get() {
             ensureKindWatch()
             return mutableState
         }
+
+    private val mutableCatalog = MutableStateFlow(Catalog())
+    val catalog: StateFlow<Catalog>
+        get() {
+            ensureKindWatch()
+            return mutableCatalog
+        }
+
+    private var catalogGeneration = 0
+    private var progressBytes = 0L
+    private var progressTotal = 0L
+    private val downloadErrors = mutableMapOf<VoiceAsrKind, String>()
 
     private var downloadJob: Job? = null
     @Volatile
@@ -190,18 +213,6 @@ object VoiceModelManager {
     }
 
     /**
-     * 删除本地模型文件（含下载中的 .part 残留）。会取消进行中的下载；
-     * 取消后若下载协程迟到写回文件，下次 [isReady]/[ensureDownloaded] 会重新校准状态。
-     */
-    @Synchronized
-    fun deleteModel() {
-        downloadJob?.cancel()
-        downloadJob = null
-        modelDir.listFiles()?.forEach { it.deleteRecursively() }
-        mutableState.value = if (isReady()) State.Ready else State.NotDownloaded
-    }
-
-    /**
      * 删除 [kind] 的本地模型（含 .part）。会取消进行中的下载并释放识别器。
      * VAD 两档共用：另一档仍就绪时保留 silero_vad.onnx。
      */
@@ -231,6 +242,7 @@ object VoiceModelManager {
         }
         VoiceRecognizer.release()
         VoiceStreamingRecognizer.release()
+        downloadErrors.remove(kind)
         refreshState()
     }
 
@@ -271,24 +283,45 @@ object VoiceModelManager {
 
     @Synchronized
     fun refreshState(kind: VoiceAsrKind = selectedKind()) {
+        publishCatalog()
         if (downloadJob?.isActive == true && downloadingKind == kind) return
         mutableState.value = if (filesReady(kind)) State.Ready else State.NotDownloaded
     }
 
+    private fun publishCatalog() {
+        catalogGeneration += 1
+        val active = downloadJob?.isActive == true
+        mutableCatalog.value = Catalog(
+            downloadingKind = if (active) downloadingKind else null,
+            downloadedBytes = if (active) progressBytes else 0L,
+            totalBytes = if (active) progressTotal else 0L,
+            errors = downloadErrors.toMap(),
+            generation = catalogGeneration,
+        )
+    }
+
     /**
-     * 确保**当前选中**的模型就绪；缺失时开始下载（幂等，同时只跑一个下载任务）。
-     * 进度与结果通过 [state] 发出；可选回调在主线程执行。
+     * 确保 [kind] 就绪；缺失时开始下载（幂等，同时只跑一个下载任务）。
+     * 默认下载当前选中的引擎。进度通过 [catalog] 发出；可选回调在主线程执行。
      */
     @Synchronized
-    fun ensureDownloaded(onSuccess: (() -> Unit)? = null, onFailure: ((String) -> Unit)? = null) {
+    fun ensureDownloaded(
+        kind: VoiceAsrKind = selectedKind(),
+        onSuccess: (() -> Unit)? = null,
+        onFailure: ((String) -> Unit)? = null,
+    ) {
         ensureKindWatch()
-        val kind = selectedKind()
         if (filesReady(kind)) {
-            mutableState.value = State.Ready
+            downloadErrors.remove(kind)
+            refreshState()
             onSuccess?.let { mainHandler.post(it) }
             return
         }
         if (downloadJob?.isActive == true) return
+        downloadErrors.remove(kind)
+        downloadingKind = kind
+        progressBytes = 0L
+        progressTotal = expectedBytes(kind)
         downloadJob = scope.launch {
             downloadingKind = kind
             try {
@@ -307,31 +340,33 @@ object VoiceModelManager {
                 }
                 if (!filesReady(kind)) throw IOException("模型文件缺失")
                 if (!isActive) return@launch
-                if (selectedKind() == kind) {
-                    mutableState.value = State.Ready
-                } else {
-                    refreshState()
-                }
+                downloadErrors.remove(kind)
+                refreshState()
                 onSuccess?.let { mainHandler.post(it) }
             } catch (e: Exception) {
                 if (!isActive) return@launch
                 Timber.e(e, "voice model download failed kind=%s", kind)
                 val message = e.message ?: "download failed"
+                downloadErrors[kind] = message
                 if (selectedKind() == kind) {
                     mutableState.value = State.Error(message)
-                } else {
-                    refreshState()
                 }
+                refreshState()
                 onFailure?.let { cb -> mainHandler.post { cb(message) } }
             } finally {
                 downloadingKind = null
+                publishCatalog()
             }
         }
+        publishCatalog()
     }
 
     private fun expectedBytes(kind: VoiceAsrKind): Long = kind.approxSizeMb * 1024L * 1024L
 
     private fun emitProgress(kind: VoiceAsrKind, downloaded: Long, total: Long) {
+        progressBytes = downloaded
+        progressTotal = total
+        publishCatalog()
         if (selectedKind() == kind) {
             mutableState.value = State.Downloading(downloaded, total)
         }
@@ -398,6 +433,10 @@ object VoiceModelManager {
             return
         }
         if (downloadJob?.isActive == true) return
+        downloadingKind = VoiceAsrKind.Streaming
+        progressBytes = 0L
+        progressTotal = expectedBytes(VoiceAsrKind.Streaming)
+        downloadErrors.remove(VoiceAsrKind.Streaming)
         downloadJob = scope.launch {
             downloadingKind = VoiceAsrKind.Streaming
             try {
@@ -405,18 +444,26 @@ object VoiceModelManager {
                     hfFiles(VAD_HF) + githubMirrors(VAD_GITHUB_URL),
                     vadFile,
                     VoiceAsrReady.VAD_MIN_BYTES,
-                )
+                ) { done, total ->
+                    emitProgress(VoiceAsrKind.Streaming, done, if (total > 0) total else expectedBytes(VoiceAsrKind.Streaming))
+                }
                 downloadStreaming(VoiceAsrKind.Streaming)
                 if (!filesReady(VoiceAsrKind.Streaming)) throw IOException("流式模型文件缺失")
+                downloadErrors.remove(VoiceAsrKind.Streaming)
                 refreshState()
                 onSuccess?.let { mainHandler.post(it) }
             } catch (e: Exception) {
                 Timber.e(e, "streaming voice model download failed")
-                onFailure?.let { cb -> mainHandler.post { cb(e.message ?: "download failed") } }
+                val message = e.message ?: "download failed"
+                downloadErrors[VoiceAsrKind.Streaming] = message
+                refreshState()
+                onFailure?.let { cb -> mainHandler.post { cb(message) } }
             } finally {
                 downloadingKind = null
+                publishCatalog()
             }
         }
+        publishCatalog()
     }
 
     private fun downloadStreaming(kind: VoiceAsrKind) {
