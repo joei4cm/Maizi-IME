@@ -114,7 +114,7 @@ object VoiceStreamingRecognizer {
     }
 
     private fun textOf(rec: OnlineRecognizer, st: OnlineStream): String {
-        return rec.getResult(st).text.trim()
+        return VoiceMixedText.normalize(rec.getResult(st).text)
     }
 
     private fun config(): OnlineRecognizerConfig {

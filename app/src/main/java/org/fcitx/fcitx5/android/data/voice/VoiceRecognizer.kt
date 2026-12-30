@@ -39,9 +39,9 @@ object VoiceRecognizer {
      * SenseVoice 换识别语言会重建识别器；Qwen3 只在换引擎时重建。
      */
     @Synchronized
-    fun load(): Boolean {
+    fun load(languageOverride: String? = null): Boolean {
         val kind = AppPrefs.getInstance().voice.voiceAsrKind.getValue()
-        val language = AppPrefs.getInstance().voice.voiceLanguage.getValue().code
+        val language = languageOverride ?: AppPrefs.getInstance().voice.voiceLanguage.getValue().code
         if (recognizer != null) {
             val sameKind = loadedKind == kind
             val languageOk = kind != VoiceAsrKind.SenseVoice || loadedLanguage == language
@@ -111,8 +111,8 @@ object VoiceRecognizer {
      * 未加载且加载失败时返回 null。
      */
     @Synchronized
-    fun recognize(samples: FloatArray): String? {
-        if (!load()) return null
+    fun recognize(samples: FloatArray, languageOverride: String? = null): String? {
+        if (!load(languageOverride)) return null
         if (samples.isEmpty()) return ""
         val kind = loadedKind ?: return null
         return try {
@@ -121,7 +121,7 @@ object VoiceRecognizer {
             try {
                 stream.acceptWaveform(samples, SAMPLE_RATE)
                 rec.decode(stream)
-                VoiceAsrTranscript.clean(kind, rec.getResult(stream).text)
+                VoiceMixedText.normalize(VoiceAsrTranscript.clean(kind, rec.getResult(stream).text))
             } finally {
                 stream.release()
             }

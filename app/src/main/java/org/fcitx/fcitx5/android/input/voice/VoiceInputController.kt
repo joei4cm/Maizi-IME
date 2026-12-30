@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
 import org.fcitx.fcitx5.android.data.voice.VoiceContextCorrect
+import org.fcitx.fcitx5.android.data.voice.VoiceLanguage
+import org.fcitx.fcitx5.android.data.voice.VoiceMixedText
 import org.fcitx.fcitx5.android.data.voice.VoiceModelManager
 import org.fcitx.fcitx5.android.data.voice.VoiceRecognizer
 import org.fcitx.fcitx5.android.data.voice.VoiceStreamText
@@ -287,11 +289,18 @@ class VoiceInputController(
                     asrKind, sessionPcmLen, sessionPeakAbs,
                 )
                 val samples = snapshotPcm()
-                val text = VoiceRecognizer.recognize(samples)
+                // 预览里已经中英混排时，校正也按自动语种识别，避免锁成中文或英文后丢掉另一种文字。
+                val language = if (VoiceMixedText.isMixed(sessionText)) {
+                    VoiceLanguage.Auto.code
+                } else {
+                    null
+                }
+                val text = VoiceRecognizer.recognize(samples, language)
                 when {
                     text == null -> recognizeFailed = true
                     text.isNotEmpty() -> {
-                        sessionText = VoiceContextCorrect.apply(sessionContext, text)
+                        val corrected = VoiceContextCorrect.apply(sessionContext, text)
+                        sessionText = VoiceMixedText.prefer(sessionText, corrected)
                         val preview = sessionText
                         mainHandler.post { onPartialText(preview) }
                     }
