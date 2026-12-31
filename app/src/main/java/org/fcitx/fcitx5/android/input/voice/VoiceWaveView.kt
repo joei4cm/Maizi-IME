@@ -37,6 +37,14 @@ class VoiceWaveView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** 新的一次录音从静止开始，不接着上一次的音量和相位。 */
+    fun reset() {
+        level = 0f
+        smoothedLevel = 0f
+        startTime = 0L
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (startTime == 0L) startTime = System.currentTimeMillis()

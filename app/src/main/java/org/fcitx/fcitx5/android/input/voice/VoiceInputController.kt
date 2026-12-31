@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
@@ -131,6 +132,12 @@ class VoiceInputController(
     /** 本会话预览走 TinyASR，而不是 X-ASR。 */
     private var liveTinyAsr = false
 
+    /** 识别器还没起来时先收下的音频。起来之后按原顺序送去识别。 */
+    private val earlyChunks = ArrayDeque<FloatArray>()
+    private val earlyLock = Any()
+    @Volatile
+    private var recognizerReady = false
+
     /** 端点已经确认的前文。 */
     private var streamStable = ""
 
@@ -175,43 +182,6 @@ class VoiceInputController(
             onError("voice model not ready")
             return
         }
-        val opened = try {
-            openRecorderFrom(0)
-        } catch (e: Exception) {
-            Timber.e(e, "failed to create AudioRecord")
-            onError(e.message ?: "AudioRecord init failed")
-            return
-        }
-        if (opened == null) {
-            onError("AudioRecord not initialized")
-            return
-        }
-        val (rec, sourceIdx) = opened
-        val localVad = try {
-            Vad(
-                config = VadModelConfig(
-                    sileroVadModelConfig = SileroVadModelConfig(
-                        model = VoiceModelManager.vadFile.absolutePath,
-                        // Elite 内置麦偏弱，0.5 经常「有电平但切不出段」
-                        threshold = 0.35f,
-                        minSilenceDuration = 0.4f,
-                        minSpeechDuration = 0.15f,
-                        windowSize = 512,
-                        maxSpeechDuration = 30f,
-                    ),
-                    sampleRate = SAMPLE_RATE,
-                    numThreads = 1,
-                )
-            )
-        } catch (e: Exception) {
-            Timber.e(e, "failed to create Vad")
-            releaseRecorder(rec)
-            onError(e.message ?: "VAD init failed")
-            return
-        }
-        recorder = rec
-        audioSourceIndex = sourceIdx
-        vad = localVad
         recording = true
         sessionText = ""
         sessionAborted = false
@@ -223,31 +193,117 @@ class VoiceInputController(
         streamInFlight = false
         streamStable = ""
         synchronized(streamQueue) { streamQueue.clear() }
+        synchronized(earlyLock) {
+            earlyChunks.clear()
+            recognizerReady = false
+        }
         liveStreaming = false
         liveTinyAsr = false
         sessionContext = runCatching { contextBefore() }.getOrDefault("")
         sessionId += 1
+        val mySession = sessionId
         prerollLen = 0
         mainHandler.removeCallbacks(releaseRecognizerRunnable)
+        // 先切到聆听，麦克风和模型放到后台再开。否则点下去要等初始化结束，提示和动效都会晚一拍。
+        setState(State.Recording)
         captureJob = scope.launch(Dispatchers.IO) {
-            liveTinyAsr = VoiceModelManager.previewKind() == VoiceAsrKind.TinyAsr
-            liveStreaming = if (liveTinyAsr) {
-                VoiceTinyAsrRecognizer.begin()
-            } else {
-                VoiceStreamingRecognizer.begin()
-            }
-            if (!liveStreaming) {
-                Timber.w("streaming recognizer failed to start tiny=%s", liveTinyAsr)
-                // 模型没起来就不要继续录：否则界面停在聆听，说完也没有字。
-                mainHandler.post {
-                    onError(ERR_RECOGNIZE)
-                    stop()
-                }
+            val opened = try {
+                openRecorderFrom(0)
+            } catch (e: Exception) {
+                Timber.e(e, "failed to create AudioRecord")
+                failStart(mySession, e.message ?: "AudioRecord init failed")
                 return@launch
             }
+            if (opened == null) {
+                failStart(mySession, "AudioRecord not initialized")
+                return@launch
+            }
+            val (rec, sourceIdx) = opened
+            val localVad = try {
+                Vad(
+                    config = VadModelConfig(
+                        sileroVadModelConfig = SileroVadModelConfig(
+                            model = VoiceModelManager.vadFile.absolutePath,
+                            // Elite 内置麦偏弱，0.5 经常「有电平但切不出段」
+                            threshold = 0.35f,
+                            minSilenceDuration = 0.4f,
+                            minSpeechDuration = 0.15f,
+                            windowSize = 512,
+                            maxSpeechDuration = 30f,
+                        ),
+                        sampleRate = SAMPLE_RATE,
+                        numThreads = 1,
+                    )
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "failed to create Vad")
+                releaseRecorder(rec)
+                failStart(mySession, e.message ?: "VAD init failed")
+                return@launch
+            }
+            if (mySession != sessionId || !recording) {
+                releaseRecorder(rec)
+                localVad.release()
+                return@launch
+            }
+            recorder = rec
+            audioSourceIndex = sourceIdx
+            vad = localVad
+            val beginJob = async {
+                liveTinyAsr = VoiceModelManager.previewKind() == VoiceAsrKind.TinyAsr
+                val ok = if (liveTinyAsr) {
+                    VoiceTinyAsrRecognizer.begin()
+                } else {
+                    VoiceStreamingRecognizer.begin()
+                }
+                if (ok && mySession == sessionId) {
+                    liveStreaming = true
+                    markRecognizerReady()
+                } else if (!ok && mySession == sessionId && recording) {
+                    Timber.w("streaming recognizer failed to start tiny=%s", liveTinyAsr)
+                    // 模型没起来就不要继续录：否则界面停在聆听，说完也没有字。
+                    mainHandler.post {
+                        onError(ERR_RECOGNIZE)
+                        stop()
+                    }
+                }
+                ok
+            }
             captureLoop(rec, sourceIdx, localVad)
+            beginJob.await()
         }
-        setState(State.Recording)
+    }
+
+    private fun failStart(mySession: Int, message: String) {
+        if (mySession != sessionId) return
+        recording = false
+        mainHandler.post {
+            if (mySession != sessionId) return@post
+            onError(message)
+            if (state == State.Recording) setState(State.Idle)
+        }
+    }
+
+    private fun markRecognizerReady() {
+        val pending = synchronized(earlyLock) {
+            recognizerReady = true
+            val copy = earlyChunks.toList()
+            earlyChunks.clear()
+            copy
+        }
+        pending.forEach { enqueueStreamChunk(it) }
+    }
+
+    private fun offerStreamChunk(chunk: FloatArray) {
+        val ready = synchronized(earlyLock) {
+            if (!recognizerReady) {
+                earlyChunks.addLast(chunk)
+                false
+            } else {
+                true
+            }
+        }
+        if (ready) enqueueStreamChunk(chunk)
     }
 
     /**
@@ -473,7 +529,7 @@ class VoiceInputController(
                 }
                 appendSessionPcm(chunkFloats, n)
                 appendPreroll(chunkFloats, n)
-                if (liveStreaming) enqueueStreamChunk(chunkFloats.copyOf(n))
+                if (liveStreaming || !recognizerReady) offerStreamChunk(chunkFloats.copyOf(n))
                 else maybeStreamPartial()
                 localVad.acceptWaveform(
                     if (n == chunkFloats.size) chunkFloats else chunkFloats.copyOf(n)

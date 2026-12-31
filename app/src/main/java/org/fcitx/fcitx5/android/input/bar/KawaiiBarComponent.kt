@@ -510,6 +510,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
             VoiceInputController.State.Recording -> {
                 idleUi.voiceInputButton.visibility = View.GONE
+                idleUi.voiceWaveView.reset()
                 idleUi.voiceWaveView.visibility = View.VISIBLE
                 idleUi.voiceWaveView.indeterminate = false
                 slot.contentDescription = context.getString(R.string.voice_input_listening)
