@@ -12,16 +12,15 @@ class VoiceTinyAsrLanguageTest {
 
     @Test
     fun simplifiedLocalesUseHans() {
-        assertEquals("zh-Hans", VoiceTinyAsrRecognizer.language(Locale.SIMPLIFIED_CHINESE))
-        assertEquals("zh-Hans", VoiceTinyAsrRecognizer.language(Locale.CHINA))
-        assertEquals("zh-Hans", VoiceTinyAsrRecognizer.language(Locale.US))
+        assertEquals("zh-Hans", VoiceTinyAsrLang.fromLocale(Locale.SIMPLIFIED_CHINESE).code)
+        assertEquals("zh-Hans", VoiceTinyAsrLang.fromLocale(Locale.CHINA).code)
     }
 
     @Test
     fun traditionalLocalesUseHant() {
-        assertEquals("zh-Hant", VoiceTinyAsrRecognizer.language(Locale.TRADITIONAL_CHINESE))
-        assertEquals("zh-Hant", VoiceTinyAsrRecognizer.language(Locale.TAIWAN))
-        assertEquals("zh-Hant", VoiceTinyAsrRecognizer.language(Locale.forLanguageTag("zh-HK")))
-        assertEquals("zh-Hant", VoiceTinyAsrRecognizer.language(Locale.forLanguageTag("zh-Hant-TW")))
+        assertEquals("zh-Hant", VoiceTinyAsrLang.fromLocale(Locale.TRADITIONAL_CHINESE).code)
+        assertEquals("zh-Hant", VoiceTinyAsrLang.fromLocale(Locale.TAIWAN).code)
+        assertEquals("zh-Hant", VoiceTinyAsrLang.fromLocale(Locale.forLanguageTag("zh-HK")).code)
+        assertEquals("zh-Hant", VoiceTinyAsrLang.fromLocale(Locale.forLanguageTag("zh-Hant-TW")).code)
     }
 }

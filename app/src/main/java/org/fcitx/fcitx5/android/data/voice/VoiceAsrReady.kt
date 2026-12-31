@@ -21,9 +21,9 @@ object VoiceAsrReady {
     const val QWEN_MERGES_MIN_BYTES = 512L * 1024
     const val QWEN_TOKENIZER_CONFIG_MIN_BYTES = 1024L
 
-    /** zh.tzf 解压后约 48 MB。 */
-    const val TINYASR_MODEL_MIN_BYTES = 40L * 1024 * 1024
-    const val TINYASR_GZ_MIN_BYTES = 30L * 1024 * 1024
+    /** 最小的语言包解压后约 33 MB，下载包约 29 MB。门槛低于这个，避免把下完的小包判成没下完。 */
+    const val TINYASR_MODEL_MIN_BYTES = 32L * 1024 * 1024
+    const val TINYASR_GZ_MIN_BYTES = 25L * 1024 * 1024
     /** TinyASR 自带的 silero_vad 约 2.1 MB；sherpa 那份权重对不上，不能共用。 */
     const val TINYASR_VAD_MIN_BYTES = 1500L * 1024
     const val TINYASR_VAD_GZ_MIN_BYTES = 400L * 1024

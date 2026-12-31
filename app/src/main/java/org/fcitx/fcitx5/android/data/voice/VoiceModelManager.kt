@@ -35,7 +35,7 @@ import java.util.zip.GZIPInputStream
  *
  *  - SenseVoice：`model.int8.onnx` / `tokens.txt`（约 230MB）
  *  - Qwen3-ASR：`qwen3/{conv_frontend,encoder.int8,decoder.int8,tokenizer/}`（约 940MB）
- *  - TinyASR：`tinyasr/zh.tzf`（约 36MB 下载，解压后约 48MB）
+ *  - TinyASR：`tinyasr/<语言包>.tzf`（每份约 29–37MB 下载）。中文包仍叫 `zh.tzf`，已经下过的不用重下。
  *  - `silero_vad.onnx`：静音断句，共用
  *
  * 模型不打进 APK，首次使用按需下载到外部私有目录。
@@ -65,8 +65,8 @@ object VoiceModelManager {
         "lujihong/sherpa-onnx-asr/resolve/main/" +
             "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
     /** 固定到打包的 libtinyasr_jni.so 能读的版本，上游换格式后旧安装包仍能下载。 */
-    private const val TINYASR_HF =
-        "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/zh.tzf.gz"
+    private const val TINYASR_HF_REV =
+        "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/"
     private const val TINYASR_VAD_HF =
         "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz"
 
@@ -85,8 +85,8 @@ object VoiceModelManager {
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" +
             "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
 
-    private const val TINYASR_GITHUB_URL =
-        "https://github.com/dkaraush/tinyasr/raw/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/zh.tzf.gz"
+    private const val TINYASR_GITHUB_REV =
+        "https://github.com/dkaraush/tinyasr/raw/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/"
     private const val TINYASR_VAD_GITHUB_URL =
         "https://github.com/dkaraush/tinyasr/raw/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/silero_vad.onnx.gz"
 
@@ -121,10 +121,21 @@ object VoiceModelManager {
     val streamTokensFile = File(streamDir, "tokens.txt")
 
     val tinyAsrDir = File(modelDir, "tinyasr")
-    val tinyAsrModelFile = File(tinyAsrDir, "zh.tzf")
     val tinyAsrVadFile = File(tinyAsrDir, "silero_vad.onnx")
-    private val tinyAsrGzFile = File(tinyAsrDir, "zh.tzf.gz")
     private val tinyAsrVadGzFile = File(tinyAsrDir, "silero_vad.onnx.gz")
+
+    fun tinyAsrLanguage(): VoiceTinyAsrLang {
+        val choice = AppPrefs.getInstance().voice.tinyAsrLanguage.getValue()
+        return VoiceTinyAsrLang.resolve(choice)
+    }
+
+    fun tinyAsrPack(): String = tinyAsrLanguage().pack
+
+    val tinyAsrModelFile: File
+        get() = File(tinyAsrDir, tinyAsrPack() + ".tzf")
+
+    private val tinyAsrGzFile: File
+        get() = File(tinyAsrDir, tinyAsrPack() + ".tzf.gz")
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -173,6 +184,12 @@ object VoiceModelManager {
         VoiceStreamingRecognizer.release()
         VoiceTinyAsrRecognizer.release()
         refreshState(kind)
+    }
+
+    @Keep
+    private val tinyAsrLanguageListener = ManagedPreference.OnChangeListener<VoiceTinyAsrLang> { _, _ ->
+        VoiceTinyAsrRecognizer.release()
+        refreshState()
     }
 
     // 大文件下载：不设 callTimeout，只约束单次读超时
@@ -318,6 +335,7 @@ object VoiceModelManager {
         synchronized(this) {
             if (kindWatchInstalled) return
             AppPrefs.getInstance().voice.voiceAsrKind.registerOnChangeListener(kindChangeListener)
+            AppPrefs.getInstance().voice.tinyAsrLanguage.registerOnChangeListener(tinyAsrLanguageListener)
             kindWatchInstalled = true
             refreshState()
         }
@@ -527,17 +545,21 @@ object VoiceModelManager {
     private fun downloadTinyAsr(kind: VoiceAsrKind) {
         if (filesReady(VoiceAsrKind.TinyAsr)) return
         tinyAsrDir.mkdirs()
-        if (tinyAsrModelFile.length() < VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) {
+        val pack = tinyAsrPack()
+        val modelFile = File(tinyAsrDir, "$pack.tzf")
+        val gzFile = File(tinyAsrDir, "$pack.tzf.gz")
+        if (modelFile.length() < VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) {
             downloadFirst(
-                hfFiles(TINYASR_HF) + githubMirrors(TINYASR_GITHUB_URL),
-                tinyAsrGzFile,
+                hfFiles(TINYASR_HF_REV + pack + ".tzf.gz") +
+                    githubMirrors(TINYASR_GITHUB_REV + pack + ".tzf.gz"),
+                gzFile,
                 VoiceAsrReady.TINYASR_GZ_MIN_BYTES,
             ) { done, total ->
                 emitProgress(kind, done, if (total > 0) total else expectedBytes(kind))
             }
             gunzipTinyAsr(
-                tinyAsrGzFile,
-                tinyAsrModelFile,
+                gzFile,
+                modelFile,
                 VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
                 check = { looksLikeTinyAsrModel(it) },
             )

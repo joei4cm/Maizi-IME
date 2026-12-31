@@ -1207,6 +1207,55 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         return false
     }
 
+    /** 当前听写预览。空串表示这一轮还没往输入框里写过字。 */
+    private var voicePreview = ""
+    private var voicePreviewStart = -1
+
+    /** 听写预览。只改和上一版不同的那一段，停顿后的纠错不会整句重写。 */
+    fun updateVoicePreview(text: String) {
+        val ic = currentInputConnection ?: return
+        if (text == voicePreview) return
+        if (voicePreview.isEmpty()) {
+            voicePreviewStart = selection.latest.start
+            ic.setComposingText(text, 1)
+        } else {
+            org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.apply(
+                ic, voicePreviewStart, voicePreview, text,
+            )
+        }
+        voicePreview = text
+    }
+
+    fun clearVoicePreview() {
+        if (voicePreview.isEmpty() && voicePreviewStart < 0) {
+            currentInputConnection?.setComposingText("", 0)
+            return
+        }
+        voicePreview = ""
+        voicePreviewStart = -1
+        currentInputConnection?.setComposingText("", 0)
+    }
+
+    /** 预览已经在输入框里时，收尾只结束 composing，不再 commit 一遍。 */
+    fun commitVoicePreview(text: String) {
+        if (text.isEmpty()) {
+            clearVoicePreview()
+            return
+        }
+        if (voicePreview.isEmpty()) {
+            commitText(text)
+            return
+        }
+        updateVoicePreview(text)
+        val ic = currentInputConnection ?: return
+        clearVoicePredictions()
+        inputView?.onCommitText(text)
+        effectsOverlay?.onCommit(text)
+        voicePreview = ""
+        voicePreviewStart = -1
+        ic.finishComposingText()
+    }
+
     fun commitVoicePrediction(text: String) {
         if (text.isEmpty()) return
         clearVoicePredictions()
@@ -3253,6 +3302,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        voicePreview = ""
+        voicePreviewStart = -1
         clearVoicePredictions()
         Timber.d("onFinishInput: currentInputStarted=$currentInputStarted isInputViewShown=$isInputViewShown")
         clearAltLatchAndMetaState()
