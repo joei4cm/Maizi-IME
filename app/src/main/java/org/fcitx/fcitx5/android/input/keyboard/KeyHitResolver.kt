@@ -137,10 +137,16 @@ object KeyHitResolver {
         centerX: Float,
         centerY: Float,
         forgiveRight: Boolean,
+        keyWidth: Float = 0f,
+        keyHeight: Float = 0f,
     ): Float {
         val sx = score(touchX, centerX, forgiveRight)
         val sy = abs(touchY - centerY) * VERTICAL_WEIGHT
-        return hypot(sx, sy)
+        // Gboard normalizes the miss by key size before the spatial score, so a tall
+        // key does not lose a vertical near-miss to a shorter pixel gap sideways.
+        val nx = if (keyWidth > 0f) sx / keyWidth else sx
+        val ny = if (keyHeight > 0f) sy / keyHeight else sy
+        return hypot(nx, ny)
     }
 
     /**
@@ -209,7 +215,7 @@ object KeyHitResolver {
         heights: FloatArray? = null,
     ): Int {
         if (centersX.isEmpty() || centersX.size != centersY.size) return -1
-        val geometric = nearest2D(touchX, touchY, centersX, centersY, forgiveRight)
+        val geometric = nearest2D(touchX, touchY, centersX, centersY, widths, forgiveRight, heights)
         val geoH = heights?.getOrElse(geometric) { widths.getOrElse(geometric) { 0f } }
             ?: widths.getOrElse(geometric) { 0f }
         val anchored = geometric >= 0 && insideAnchor(
@@ -222,13 +228,17 @@ object KeyHitResolver {
         val scores = FloatArray(centersX.size)
         for (i in centersX.indices) {
             val prior = usePriors?.getOrElse(i) { 0f }?.coerceIn(0f, 1f) ?: 0f
+            val width = widths.getOrElse(i) { 0f }
+            val height = heights?.getOrElse(i) { width } ?: width
             val s = score2D(
                 touchX,
                 touchY,
                 centersX[i],
                 centersY[i],
                 forgiveRight.getOrElse(i) { false },
-            ) + prior * widths.getOrElse(i) { 0f } * PRIOR_PENALTY_FRACTION
+                width,
+                height,
+            ) + prior * PRIOR_PENALTY_FRACTION
             scores[i] = s
             if (s < bestScore) {
                 bestScore = s
@@ -236,7 +246,8 @@ object KeyHitResolver {
             }
         }
         if (stickyIndex in centersX.indices && stickyIndex != best) {
-            val margin = widths[stickyIndex] * SWITCH_MARGIN_FRACTION
+            // Scores are in key-size units, so the sticky margin is a fraction of the key.
+            val margin = SWITCH_MARGIN_FRACTION
             if (bestScore + margin >= scores[stickyIndex]) return stickyIndex
         }
         return best
@@ -252,6 +263,7 @@ object KeyHitResolver {
         forgiveRight: BooleanArray,
         winner: Int,
         priors: FloatArray? = null,
+        heights: FloatArray? = null,
     ): Int {
         if (centersX.isEmpty() || winner !in centersX.indices) return -1
         var second = -1
@@ -259,9 +271,12 @@ object KeyHitResolver {
         for (i in centersX.indices) {
             if (i == winner) continue
             val prior = priors?.getOrElse(i) { 0f }?.coerceIn(0f, 1f) ?: 0f
+            val width = widths.getOrElse(i) { 0f }
+            val height = heights?.getOrElse(i) { width } ?: width
             val s = score2D(
                 touchX, touchY, centersX[i], centersY[i], forgiveRight.getOrElse(i) { false },
-            ) + prior * widths.getOrElse(i) { 0f } * PRIOR_PENALTY_FRACTION
+                width, height,
+            ) + prior * PRIOR_PENALTY_FRACTION
             if (s < secondScore) {
                 secondScore = s
                 second = i
@@ -275,13 +290,18 @@ object KeyHitResolver {
         touchY: Float,
         centersX: FloatArray,
         centersY: FloatArray,
+        widths: FloatArray,
         forgiveRight: BooleanArray,
+        heights: FloatArray?,
     ): Int {
         var best = 0
         var bestScore = Float.POSITIVE_INFINITY
         for (i in centersX.indices) {
+            val width = widths.getOrElse(i) { 0f }
+            val height = heights?.getOrElse(i) { width } ?: width
             val s = score2D(
                 touchX, touchY, centersX[i], centersY[i], forgiveRight.getOrElse(i) { false },
+                width, height,
             )
             if (s < bestScore) {
                 bestScore = s

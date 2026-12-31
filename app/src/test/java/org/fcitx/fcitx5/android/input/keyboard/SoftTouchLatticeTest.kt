@@ -96,14 +96,17 @@ class SoftTouchLatticeTest {
     fun neighborSpellingThatIsNotPinyinIsDropped() {
         SoftTouchLattice.note(SoftTouchLattice.Stroke('h'))
         SoftTouchLattice.note(SoftTouchLattice.Stroke('a'))
-        SoftTouchLattice.note(SoftTouchLattice.Stroke('o', 'p', 2f))
+        // "hap" is still pinyin: "ha" plus a following "p". "v" cannot continue.
+        SoftTouchLattice.note(SoftTouchLattice.Stroke('o', 'v', 2f))
+        assertTrue(SoftPinyinPrefix.isReachableTail("hap"))
+        assertFalse(SoftPinyinPrefix.isReachableTail("hav"))
         assertTrue(SoftTouchLattice.alternateSpellings("hao").isEmpty())
     }
 
     @Test
     fun confidentOffsetMovesTowardTheTapAndStaysClamped() {
-        repeat(12) {
-            SoftTouchOffset.observe('g', 30f, 20f, keyWidth = 80f, keyHeight = 100f)
+        repeat(40) {
+            SoftTouchOffset.observe('g', 40f, 40f, keyWidth = 80f, keyHeight = 100f)
         }
         assertEquals(80f * SoftTouchOffset.CLAMP_FRACTION, SoftTouchOffset.dx('g'), 0.01f)
         assertEquals(100f * SoftTouchOffset.CLAMP_FRACTION, SoftTouchOffset.dy('g'), 0.01f)
