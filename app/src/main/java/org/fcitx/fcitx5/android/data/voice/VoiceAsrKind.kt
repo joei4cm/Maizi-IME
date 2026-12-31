@@ -11,7 +11,7 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
  * 本地语音识别引擎。模型按需下载，互不影响。
  *
  * - [Streaming]：默认。X-ASR 流式，说话时逐字出预览，停顿后可改写尾巴。中英文可以混着说。
- * - [TinyAsr]：Telegram TinyASR 中文模型，约 36 MB。自己做流式预览，不依赖 X-ASR。
+ * - [TinyAsr]：Telegram TinyASR。按所选语言下载对应模型包，约 36 MB。自己做流式预览，不依赖 X-ASR。
  * - [SenseVoice]：体积小、CPU 轻，覆盖中英日韩粤；若已下载，流式上屏后用它再校正一次。
  * - [Qwen3]：Qwen3-ASR-0.6B int8。更准、语种更多，体积大约 940 MB；流式上屏后用它再校正一次。
  */

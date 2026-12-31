@@ -15,6 +15,7 @@ import org.fcitx.fcitx5.android.data.InputFeedbacks.InputFeedbackMode
 import org.fcitx.fcitx5.android.data.InputFeedbacks.SoundScheme
 import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
 import org.fcitx.fcitx5.android.data.voice.VoiceLanguage
+import org.fcitx.fcitx5.android.data.voice.VoiceTinyAsrLang
 import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesMode
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesOrientation
@@ -108,6 +109,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             R.string.voice_language, "voice_language", VoiceLanguage.Auto
         ) {
             builtInVoiceInput.getValue() && voiceAsrKind.getValue() == VoiceAsrKind.SenseVoice
+        }
+        val tinyAsrLanguage = enumList(
+            R.string.voice_tinyasr_language, "tinyasr_language", VoiceTinyAsrLang.Auto
+        ) {
+            builtInVoiceInput.getValue() && voiceAsrKind.getValue() == VoiceAsrKind.TinyAsr
         }
         val showVoiceInputButton =
             switch(R.string.show_voice_input_button, "show_voice_input_button", false)

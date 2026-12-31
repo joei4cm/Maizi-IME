@@ -387,12 +387,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private val voiceInputController by lazy {
         VoiceInputController(
             context = context,
-            onPartialText = { service.currentInputConnection?.setComposingText(it, 1) },
+            onPartialText = { service.updateVoicePreview(it) },
             onSessionEnd = { text ->
-                // 空串 = 取消（密码框/销毁），清掉 composing；否则整段上屏（commitText 会收走 composing）
-                if (text.isEmpty()) service.currentInputConnection?.setComposingText("", 0)
+                // 空串 = 取消（密码框/销毁），清掉 composing；否则结束已经写在输入框里的预览
+                if (text.isEmpty()) service.clearVoicePreview()
                 else {
-                    service.commitText(text)
+                    service.commitVoicePreview(text)
                     val before = service.currentInputConnection
                         ?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
                     service.showVoicePredictions(
