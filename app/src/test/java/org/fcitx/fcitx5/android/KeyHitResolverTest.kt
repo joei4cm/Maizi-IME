@@ -161,6 +161,20 @@ class KeyHitResolverTest {
     }
 
     @Test
+    fun tallerKeyKeepsAVerticalNearMissThatPixelsWouldGiveAway() {
+        // G at (360, 200), staggered neighbor N at (400, 360). Keys are 80 by 160.
+        // The tap is nearer N in pixels, and stays N when height is treated as the width.
+        // Normalizing by the real key height keeps G.
+        val cx = floatArrayOf(360f, 400f)
+        val cy = floatArrayOf(200f, 360f)
+        val w = floatArrayOf(80f, 80f)
+        val h = floatArrayOf(160f, 160f)
+        val f = booleanArrayOf(false, false)
+        assertEquals(1, KeyHitResolver.pick2D(368f, 290f, cx, cy, w, f))
+        assertEquals(0, KeyHitResolver.pick2D(368f, 290f, cx, cy, w, f, heights = h))
+    }
+
+    @Test
     fun syllablePriorDoesNotStealClearCenterTap() {
         // Center of H (440) stays H even when prior says H is unlikely.
         val priors = floatArrayOf(0f, 1f, 0f)

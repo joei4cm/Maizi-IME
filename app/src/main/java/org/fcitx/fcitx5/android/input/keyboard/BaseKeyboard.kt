@@ -473,7 +473,7 @@ abstract class BaseKeyboard(
         var idx = KeyHitResolver.pick2D(
             touchX, touchY, centersX, centersY, widths, forgive, priors = priors, heights = heights,
         )
-        idx = preferLegalBoundaryLetter(idx, touchX, touchY, centersX, centersY, widths, forgive, priors, keys)
+        idx = preferLegalBoundaryLetter(idx, touchX, touchY, centersX, centersY, widths, heights, forgive, priors, keys)
         if (recordHit) {
             rememberHit(idx, touchX, touchY, centersX, centersY, rawCentersX, rawCentersY, widths, heights, forgive, priors, keys)
         }
@@ -504,15 +504,17 @@ abstract class BaseKeyboard(
             return
         }
         val second = KeyHitResolver.runnerUp2D(
-            touchX, touchY, centersX, centersY, widths, forgive, winner, priors,
+            touchX, touchY, centersX, centersY, widths, forgive, winner, priors, heights,
         )
         val alt = keys.getOrNull(second)?.let { letterOf(it) }
         val primaryScore = KeyHitResolver.score2D(
             touchX, touchY, centersX[winner], centersY[winner], forgive[winner],
+            widths[winner], heights[winner],
         )
         val altScore = if (second in keys.indices) {
             KeyHitResolver.score2D(
                 touchX, touchY, centersX[second], centersY[second], forgive[second],
+                widths[second], heights[second],
             )
         } else {
             primaryScore
@@ -523,7 +525,8 @@ abstract class BaseKeyboard(
         SoftTouchHit.pending = SoftTouchHit.Sample(
             letter = letter,
             alternate = alt?.takeIf { !confident },
-            alternateCost = (altScore - primaryScore).coerceAtLeast(0f),
+            // Rank still treats cost as pixels: a normalized gap of one key width is one key.
+            alternateCost = ((altScore - primaryScore) * widths[winner]).coerceAtLeast(0f),
             confident = confident,
             sampleDx = touchX - rawCentersX[winner],
             sampleDy = touchY - rawCentersY[winner],
@@ -544,6 +547,7 @@ abstract class BaseKeyboard(
         centersX: FloatArray,
         centersY: FloatArray,
         widths: FloatArray,
+        heights: FloatArray,
         forgive: BooleanArray,
         priors: FloatArray?,
         keys: List<KeyView>,
@@ -560,7 +564,7 @@ abstract class BaseKeyboard(
             return winner
         }
         val second = KeyHitResolver.runnerUp2D(
-            touchX, touchY, centersX, centersY, widths, forgive, winner, priors,
+            touchX, touchY, centersX, centersY, widths, forgive, winner, priors, heights,
         )
         if (second !in keys.indices) return winner
         val alt = letterOf(keys[second]) ?: return winner
