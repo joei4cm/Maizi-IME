@@ -64,10 +64,11 @@ object VoiceModelManager {
     private const val STREAM_HF =
         "lujihong/sherpa-onnx-asr/resolve/main/" +
             "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
+    /** 固定到打包的 libtinyasr_jni.so 能读的版本，上游换格式后旧安装包仍能下载。 */
     private const val TINYASR_HF =
-        "TelegramMessenger/TinyASR/resolve/main/models/zh.tzf.gz"
+        "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/zh.tzf.gz"
     private const val TINYASR_VAD_HF =
-        "TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz"
+        "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz"
 
     private const val SENSE_VOICE_TARBALL_URL =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" +
@@ -85,9 +86,9 @@ object VoiceModelManager {
             "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
 
     private const val TINYASR_GITHUB_URL =
-        "https://github.com/dkaraush/tinyasr/raw/main/models/zh.tzf.gz"
+        "https://github.com/dkaraush/tinyasr/raw/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/zh.tzf.gz"
     private const val TINYASR_VAD_GITHUB_URL =
-        "https://github.com/dkaraush/tinyasr/raw/main/models/silero_vad.onnx.gz"
+        "https://github.com/dkaraush/tinyasr/raw/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/silero_vad.onnx.gz"
 
     private const val PROGRESS_STEP_BYTES = 256L * 1024L
 
@@ -526,52 +527,54 @@ object VoiceModelManager {
     private fun downloadTinyAsr(kind: VoiceAsrKind) {
         if (filesReady(VoiceAsrKind.TinyAsr)) return
         tinyAsrDir.mkdirs()
-        downloadFirst(
-            hfFiles(TINYASR_HF) + githubMirrors(TINYASR_GITHUB_URL),
-            tinyAsrGzFile,
-            VoiceAsrReady.TINYASR_GZ_MIN_BYTES,
-        ) { done, total ->
-            emitProgress(kind, done, if (total > 0) total else expectedBytes(kind))
+        if (tinyAsrModelFile.length() < VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) {
+            downloadFirst(
+                hfFiles(TINYASR_HF) + githubMirrors(TINYASR_GITHUB_URL),
+                tinyAsrGzFile,
+                VoiceAsrReady.TINYASR_GZ_MIN_BYTES,
+            ) { done, total ->
+                emitProgress(kind, done, if (total > 0) total else expectedBytes(kind))
+            }
+            gunzipTinyAsr(
+                tinyAsrGzFile,
+                tinyAsrModelFile,
+                VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
+                check = { looksLikeTinyAsrModel(it) },
+            )
         }
-        gunzipTinyAsr(
-            tinyAsrGzFile,
-            tinyAsrModelFile,
-            VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
-            check = { looksLikeTinyAsrModel(it) },
-        )
-        downloadFirst(
-            hfFiles(TINYASR_VAD_HF) + githubMirrors(TINYASR_VAD_GITHUB_URL),
-            tinyAsrVadGzFile,
-            VoiceAsrReady.TINYASR_VAD_GZ_MIN_BYTES,
-        ) { done, _ ->
-            emitProgress(kind, expectedBytes(kind) - 2L * 1024 * 1024 + done, expectedBytes(kind))
+        if (tinyAsrVadFile.length() < VoiceAsrReady.TINYASR_VAD_MIN_BYTES) {
+            downloadFirst(
+                hfFiles(TINYASR_VAD_HF) + githubMirrors(TINYASR_VAD_GITHUB_URL),
+                tinyAsrVadGzFile,
+                VoiceAsrReady.TINYASR_VAD_GZ_MIN_BYTES,
+            ) { done, _ ->
+                emitProgress(kind, expectedBytes(kind) - 2L * 1024 * 1024 + done, expectedBytes(kind))
+            }
+            gunzipTinyAsr(
+                tinyAsrVadGzFile,
+                tinyAsrVadFile,
+                VoiceAsrReady.TINYASR_VAD_MIN_BYTES,
+                check = { true },
+            )
         }
-        gunzipTinyAsr(
-            tinyAsrVadGzFile,
-            tinyAsrVadFile,
-            VoiceAsrReady.TINYASR_VAD_MIN_BYTES,
-            check = { it.length() >= VoiceAsrReady.TINYASR_VAD_MIN_BYTES },
-        )
     }
 
+    /** 压缩包只用一次。解压失败也删掉，下次重试会重新下载。 */
     private fun gunzipTinyAsr(gz: File, dest: File, minBytes: Long, check: (File) -> Boolean) {
-        if (dest.length() >= minBytes && check(dest)) {
-            gz.delete()
-            return
-        }
         val part = File(dest.parentFile, dest.name + ".part")
         part.delete()
-        GZIPInputStream(gz.inputStream()).use { input ->
-            copyToFile(input, part)
-        }
-        if (part.length() < minBytes || !check(part)) {
-            val size = part.length()
+        try {
+            GZIPInputStream(gz.inputStream()).use { input ->
+                copyToFile(input, part)
+            }
+            if (part.length() < minBytes || !check(part)) {
+                throw IOException("${dest.name} too small or invalid (${part.length()})")
+            }
+            renameOrThrow(part, dest)
+        } finally {
             part.delete()
             gz.delete()
-            throw IOException("${dest.name} too small or invalid ($size)")
         }
-        renameOrThrow(part, dest)
-        gz.delete()
     }
 
     private fun looksLikeTinyAsrModel(file: File): Boolean {

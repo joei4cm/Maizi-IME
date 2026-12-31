@@ -4,25 +4,25 @@
  */
 package org.fcitx.fcitx5.android.input.keyboard
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.fcitx.fcitx5.android.input.keyboard.SpaceCandidatePick.Action
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SpaceCandidatePickTest {
 
     @Test
     fun composingSpacePicksFirstCandidate() {
-        assertTrue(SpaceCandidatePick.selectsCandidate(spaceIsPickKey = true, composing = true))
+        assertEquals(Action.SelectCandidate, SpaceCandidatePick.decide(spaceIsPickKey = true, composing = true))
     }
 
     @Test
-    fun predictionSpaceDoesNotPickAssociation() {
-        assertFalse(SpaceCandidatePick.selectsCandidate(spaceIsPickKey = true, composing = false))
+    fun predictionSpaceDismissesAssociation() {
+        assertEquals(Action.DismissPrediction, SpaceCandidatePick.decide(spaceIsPickKey = true, composing = false))
+        assertEquals(Action.DismissPrediction, SpaceCandidatePick.decide(spaceIsPickKey = false, composing = false))
     }
 
     @Test
-    fun englishWordHintNeverPicksWithSpace() {
-        assertFalse(SpaceCandidatePick.selectsCandidate(spaceIsPickKey = false, composing = true))
-        assertFalse(SpaceCandidatePick.selectsCandidate(spaceIsPickKey = false, composing = false))
+    fun englishWordHintKeepsTypedLetters() {
+        assertEquals(Action.PassThrough, SpaceCandidatePick.decide(spaceIsPickKey = false, composing = true))
     }
 }

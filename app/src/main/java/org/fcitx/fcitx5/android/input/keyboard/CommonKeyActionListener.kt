@@ -16,7 +16,6 @@ import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
-import org.fcitx.fcitx5.android.data.prefs.EnglishInputMode
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
 import org.fcitx.fcitx5.android.input.candidates.LatinCandidate
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateComponent
@@ -101,29 +100,11 @@ class CommonKeyActionListener :
         return true
     }
 
-    /** 中文空格选首选；英文 WordHint 空格上屏已打字母，不点选。联想阶段空格也不选词。 */
-    private fun FcitxAPI.spaceSelectsCandidate(): Boolean {
-        val pickKey = !EnglishInputMode.spaceCommitsTypedLetters(inputMethodEntryCached.uniqueName)
-        val composing = clientPreeditCached.isNotEmpty() || inputPanelCached.preedit.isNotEmpty()
-        return SpaceCandidatePick.selectsCandidate(pickKey, composing)
-    }
-
-    /** 空格不选联想时，先收起联想，再让空格本身上屏。 */
-    private suspend fun FcitxAPI.dismissPredictionForSpace() {
-        if (service.voicePredictionsShowing) {
-            withContext(Dispatchers.Main) { service.clearVoicePredictions() }
-        } else if (clientPreeditCached.isEmpty() && inputPanelCached.preedit.isEmpty()) {
-            reset()
-        }
-    }
-
     private suspend fun FcitxAPI.handleLocalCandidateShortcut(action: FcitxKeyAction): Boolean {
         if (action.act.length != 1) return false
         val char = action.act[0]
         if (char == ' ') {
-            if (spaceSelectsCandidate()) return selectCurrentLocalCandidate(1)
-            dismissPredictionForSpace()
-            return false
+            return service.spaceSelectsCandidate(this) && selectCurrentLocalCandidate(1)
         }
         if (!char.isDigit()) return false
         return selectCurrentLocalCandidate(char.digitToInt())
@@ -134,9 +115,7 @@ class CommonKeyActionListener :
             action.sym.sym == FcitxKeyMapping.FcitxKey_space ||
             action.sym.keyCode == KeyEvent.KEYCODE_SPACE
         ) {
-            if (spaceSelectsCandidate()) return selectCurrentLocalCandidate(1)
-            dismissPredictionForSpace()
-            return false
+            return service.spaceSelectsCandidate(this) && selectCurrentLocalCandidate(1)
         }
         return when (val sym = action.sym.sym) {
             '0'.code, 0xffb0 -> selectCurrentLocalCandidate(0)

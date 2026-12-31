@@ -4,7 +4,6 @@
  */
 package org.fcitx.fcitx5.android.data.voice
 
-import android.os.LocaleList
 import timber.log.Timber
 import java.util.Locale
 
@@ -14,7 +13,7 @@ import java.util.Locale
 object VoiceTinyAsrRecognizer {
 
     private var loaded = false
-    private var committed = ""
+    private var snapshot = VoiceTinyAsrEvents.Snapshot()
 
     @Synchronized
     fun load(): Boolean {
@@ -37,7 +36,7 @@ object VoiceTinyAsrRecognizer {
     @Synchronized
     fun begin(): Boolean {
         if (!load()) return false
-        committed = ""
+        snapshot = VoiceTinyAsrEvents.Snapshot()
         return try {
             TinyAsrNative.nativeBegin(language())
         } catch (e: Throwable) {
@@ -50,9 +49,8 @@ object VoiceTinyAsrRecognizer {
     fun accept(samples: FloatArray): String {
         if (samples.isEmpty()) return preview()
         return try {
-            val snap = VoiceTinyAsrEvents.apply(committed, TinyAsrNative.nativePush(samples))
-            committed = snap.committed
-            VoiceMixedText.normalize(snap.preview)
+            snapshot = VoiceTinyAsrEvents.apply(snapshot, TinyAsrNative.nativePush(samples))
+            preview()
         } catch (e: Throwable) {
             Timber.e(e, "TinyASR decode failed")
             preview()
@@ -62,9 +60,8 @@ object VoiceTinyAsrRecognizer {
     @Synchronized
     fun finish(): String {
         return try {
-            val snap = VoiceTinyAsrEvents.apply(committed, TinyAsrNative.nativeFinish())
-            committed = snap.committed
-            VoiceMixedText.normalize(snap.preview)
+            snapshot = VoiceTinyAsrEvents.apply(snapshot, TinyAsrNative.nativeFinish())
+            preview()
         } catch (e: Throwable) {
             Timber.e(e, "TinyASR finish failed")
             preview()
@@ -77,13 +74,13 @@ object VoiceTinyAsrRecognizer {
             runCatching { TinyAsrNative.nativeRelease() }
         }
         loaded = false
-        committed = ""
+        snapshot = VoiceTinyAsrEvents.Snapshot()
     }
 
-    private fun preview(): String = VoiceMixedText.normalize(committed)
+    private fun preview(): String = VoiceMixedText.normalize(snapshot.preview)
 
     /** 中文模型同时带简体和繁体，按系统字形选。 */
-    internal fun language(locale: Locale = currentLocale()): String {
+    internal fun language(locale: Locale = Locale.getDefault()): String {
         val script = locale.script
         val country = locale.country
         val hant = script.equals("Hant", ignoreCase = true) ||
@@ -91,10 +88,5 @@ object VoiceTinyAsrRecognizer {
             country.equals("HK", ignoreCase = true) ||
             country.equals("MO", ignoreCase = true)
         return if (hant) "zh-Hant" else "zh-Hans"
-    }
-
-    private fun currentLocale(): Locale {
-        val locales = LocaleList.getDefault()
-        return if (locales.isEmpty) Locale.getDefault() else locales[0]
     }
 }
