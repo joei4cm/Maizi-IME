@@ -77,6 +77,24 @@ class VoiceAsrTranscriptTest {
             )
         )
         assertFalse(
+            VoiceAsrReady.tinyAsr(
+                VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
+                VoiceAsrReady.TINYASR_VAD_MIN_BYTES,
+                VoiceAsrReady.VAD_MIN_BYTES,
+                lidBytes = 0L,
+                requireLid = true,
+            )
+        )
+        assertTrue(
+            VoiceAsrReady.tinyAsr(
+                VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
+                VoiceAsrReady.TINYASR_VAD_MIN_BYTES,
+                VoiceAsrReady.VAD_MIN_BYTES,
+                lidBytes = VoiceAsrReady.TINYASR_LID_MIN_BYTES,
+                requireLid = true,
+            )
+        )
+        assertFalse(
             VoiceAsrReady.qwen3(
                 1, 1, 1, 1, 1, 1, VoiceAsrReady.VAD_MIN_BYTES
             )

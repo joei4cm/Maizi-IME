@@ -10,7 +10,7 @@ import java.util.Locale
 
 /**
  * TinyASR 一次只认一种语言，而且每种语言属于一份模型包。
- * [Auto] 跟系统语言；系统语言不在列表里时用简体中文。
+ * [Auto] 先听说话内容再选语言；听不清或太短时用系统语言，系统语言不在列表里时用简体中文。
  * 英语走 en-ru-uk，这份的英语错误率低于另外几份带英语的包。
  */
 enum class VoiceTinyAsrLang(

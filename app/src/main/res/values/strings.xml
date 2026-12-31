@@ -594,7 +594,7 @@
     <string name="voice_asr_kind_streaming">Streaming X-ASR (~128 MB, default; Chinese and English in one sentence)</string>
     <string name="voice_asr_kind_tinyasr">TinyASR (~36 MB; live preview in the selected language)</string>
     <string name="voice_tinyasr_language">TinyASR language</string>
-    <string name="voice_tinyasr_lang_auto">Follow system</string>
+    <string name="voice_tinyasr_lang_auto">Detect language</string>
     <string name="voice_tinyasr_lang_zh_hans">Chinese (Simplified)</string>
     <string name="voice_tinyasr_lang_zh_hant">Chinese (Traditional)</string>
     <string name="voice_tinyasr_lang_yue">Cantonese</string>
