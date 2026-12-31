@@ -123,6 +123,12 @@ object VoiceModelManager {
     val tinyAsrDir = File(modelDir, "tinyasr")
     val tinyAsrVadFile = File(tinyAsrDir, "silero_vad.onnx")
     private val tinyAsrVadGzFile = File(tinyAsrDir, "silero_vad.onnx.gz")
+    val tinyAsrLidFile = File(tinyAsrDir, "tinylid.bin")
+    private val tinyAsrLidGzFile = File(tinyAsrDir, "tinylid.bin.gz")
+
+    fun tinyAsrAuto(): Boolean {
+        return AppPrefs.getInstance().voice.tinyAsrLanguage.getValue() == VoiceTinyAsrLang.Auto
+    }
 
     fun tinyAsrLanguage(): VoiceTinyAsrLang {
         val choice = AppPrefs.getInstance().voice.tinyAsrLanguage.getValue()
@@ -131,8 +137,10 @@ object VoiceModelManager {
 
     fun tinyAsrPack(): String = tinyAsrLanguage().pack
 
+    fun tinyAsrPackFile(pack: String): File = File(tinyAsrDir, "$pack.tzf")
+
     val tinyAsrModelFile: File
-        get() = File(tinyAsrDir, tinyAsrPack() + ".tzf")
+        get() = tinyAsrPackFile(tinyAsrPack())
 
     private val tinyAsrGzFile: File
         get() = File(tinyAsrDir, tinyAsrPack() + ".tzf.gz")
@@ -246,7 +254,8 @@ object VoiceModelManager {
                 listOf(streamEncoderFile, streamDecoderFile, streamJoinerFile, streamTokensFile)
                     .sumOf { if (it.exists()) it.length() else 0L }
             VoiceAsrKind.TinyAsr ->
-                listOf(tinyAsrModelFile, tinyAsrVadFile).sumOf { if (it.exists()) it.length() else 0L }
+                listOf(tinyAsrModelFile, tinyAsrVadFile, tinyAsrLidFile)
+                    .sumOf { if (it.exists()) it.length() else 0L }
             VoiceAsrKind.SenseVoice ->
                 listOf(modelFile, tokensFile).sumOf { if (it.exists()) it.length() else 0L }
             VoiceAsrKind.Qwen3 ->
@@ -314,6 +323,8 @@ object VoiceModelManager {
                 tinyAsrModelFile.length(),
                 tinyAsrVadFile.length(),
                 vad,
+                tinyAsrLidFile.length(),
+                requireLid = tinyAsrAuto(),
             )
             VoiceAsrKind.SenseVoice -> VoiceAsrReady.senseVoice(
                 modelFile.length(), tokensFile.length(), vad
@@ -442,7 +453,8 @@ object VoiceModelManager {
                     sizedOrZero(streamTokensFile, VoiceAsrReady.STREAM_TOKENS_MIN_BYTES)
             VoiceAsrKind.TinyAsr ->
                 sizedOrZero(tinyAsrModelFile, VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) +
-                    sizedOrZero(tinyAsrVadFile, VoiceAsrReady.TINYASR_VAD_MIN_BYTES)
+                    sizedOrZero(tinyAsrVadFile, VoiceAsrReady.TINYASR_VAD_MIN_BYTES) +
+                    sizedOrZero(tinyAsrLidFile, VoiceAsrReady.TINYASR_LID_MIN_BYTES)
             VoiceAsrKind.SenseVoice ->
                 sizedOrZero(modelFile, VoiceAsrReady.SENSE_VOICE_MODEL_MIN_BYTES) +
                     sizedOrZero(tokensFile, VoiceAsrReady.SENSE_VOICE_TOKENS_MIN_BYTES)
@@ -542,28 +554,25 @@ object VoiceModelManager {
         }
     }
 
+    /**
+     * 检出的语言可能不是当前已下载的那一份。识别线程上直接补下，下完才能开始出字。
+     */
+    @Synchronized
+    fun ensureTinyAsrPack(pack: String): Boolean {
+        if (tinyAsrPackFile(pack).length() >= VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) return true
+        return try {
+            downloadTinyAsrPack(pack, VoiceAsrKind.TinyAsr)
+            tinyAsrPackFile(pack).length() >= VoiceAsrReady.TINYASR_MODEL_MIN_BYTES
+        } catch (e: Exception) {
+            Timber.e(e, "TinyASR pack download failed pack=%s", pack)
+            false
+        }
+    }
+
     private fun downloadTinyAsr(kind: VoiceAsrKind) {
         if (filesReady(VoiceAsrKind.TinyAsr)) return
         tinyAsrDir.mkdirs()
-        val pack = tinyAsrPack()
-        val modelFile = File(tinyAsrDir, "$pack.tzf")
-        val gzFile = File(tinyAsrDir, "$pack.tzf.gz")
-        if (modelFile.length() < VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) {
-            downloadFirst(
-                hfFiles(TINYASR_HF_REV + pack + ".tzf.gz") +
-                    githubMirrors(TINYASR_GITHUB_REV + pack + ".tzf.gz"),
-                gzFile,
-                VoiceAsrReady.TINYASR_GZ_MIN_BYTES,
-            ) { done, total ->
-                emitProgress(kind, done, if (total > 0) total else expectedBytes(kind))
-            }
-            gunzipTinyAsr(
-                gzFile,
-                modelFile,
-                VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
-                check = { looksLikeTinyAsrModel(it) },
-            )
-        }
+        downloadTinyAsrPack(tinyAsrPack(), kind)
         if (tinyAsrVadFile.length() < VoiceAsrReady.TINYASR_VAD_MIN_BYTES) {
             downloadFirst(
                 hfFiles(TINYASR_VAD_HF) + githubMirrors(TINYASR_VAD_GITHUB_URL),
@@ -579,6 +588,43 @@ object VoiceModelManager {
                 check = { true },
             )
         }
+        if (tinyAsrAuto() && tinyAsrLidFile.length() < VoiceAsrReady.TINYASR_LID_MIN_BYTES) {
+            downloadFirst(
+                hfFiles(TINYASR_HF_REV + "tinylid.bin.gz") +
+                    githubMirrors(TINYASR_GITHUB_REV + "tinylid.bin.gz"),
+                tinyAsrLidGzFile,
+                VoiceAsrReady.TINYASR_LID_GZ_MIN_BYTES,
+            ) { done, _ ->
+                emitProgress(kind, expectedBytes(kind) - 1024L * 1024 + done, expectedBytes(kind))
+            }
+            gunzipTinyAsr(
+                tinyAsrLidGzFile,
+                tinyAsrLidFile,
+                VoiceAsrReady.TINYASR_LID_MIN_BYTES,
+                check = { looksLikeTinyLid(it) },
+            )
+        }
+    }
+
+    private fun downloadTinyAsrPack(pack: String, kind: VoiceAsrKind) {
+        tinyAsrDir.mkdirs()
+        val modelFile = tinyAsrPackFile(pack)
+        val gzFile = File(tinyAsrDir, "$pack.tzf.gz")
+        if (modelFile.length() >= VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) return
+        downloadFirst(
+            hfFiles(TINYASR_HF_REV + pack + ".tzf.gz") +
+                githubMirrors(TINYASR_GITHUB_REV + pack + ".tzf.gz"),
+            gzFile,
+            VoiceAsrReady.TINYASR_GZ_MIN_BYTES,
+        ) { done, total ->
+            emitProgress(kind, done, if (total > 0) total else expectedBytes(kind))
+        }
+        gunzipTinyAsr(
+            gzFile,
+            modelFile,
+            VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
+            check = { looksLikeTinyAsrModel(it) },
+        )
     }
 
     /** 压缩包只用一次。解压失败也删掉，下次重试会重新下载。 */
@@ -605,6 +651,15 @@ object VoiceModelManager {
             val n = ins.read(buf)
             if (n < 3) return false
             return buf.decodeToString(0, 3) == "TZF"
+        }
+    }
+
+    private fun looksLikeTinyLid(file: File): Boolean {
+        file.inputStream().use { ins ->
+            val buf = ByteArray(4)
+            val n = ins.read(buf)
+            if (n < 4) return false
+            return buf.decodeToString(0, 4) == "TLID"
         }
     }
 

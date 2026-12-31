@@ -20,5 +20,9 @@ object TinyAsrNative {
     external fun nativeBegin(lang: String): Boolean
     external fun nativePush(pcm: FloatArray): String
     external fun nativeFinish(): String
+    external fun nativeLidLoad(lidPath: String, vadPath: String): Boolean
+    external fun nativeLidSpeechMs(pcm: FloatArray): Int
+    /** 检出时返回 `语言代码\t概率`，没有语音时返回空串。 */
+    external fun nativeLidDetect(pcm: FloatArray, candidates: String): String
     external fun nativeRelease()
 }
