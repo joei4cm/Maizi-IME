@@ -21,10 +21,23 @@ object VoiceAsrReady {
     const val QWEN_MERGES_MIN_BYTES = 512L * 1024
     const val QWEN_TOKENIZER_CONFIG_MIN_BYTES = 1024L
 
+    /** zh.tzf 解压后约 48 MB。 */
+    const val TINYASR_MODEL_MIN_BYTES = 40L * 1024 * 1024
+    const val TINYASR_GZ_MIN_BYTES = 30L * 1024 * 1024
+    /** TinyASR 自带的 silero_vad 约 2.1 MB；sherpa 那份权重对不上，不能共用。 */
+    const val TINYASR_VAD_MIN_BYTES = 1500L * 1024
+    const val TINYASR_VAD_GZ_MIN_BYTES = 400L * 1024
+
     const val STREAM_ENCODER_MIN_BYTES = 80L * 1024 * 1024
     const val STREAM_DECODER_MIN_BYTES = 4L * 1024 * 1024
     const val STREAM_JOINER_MIN_BYTES = 1L * 1024 * 1024
     const val STREAM_TOKENS_MIN_BYTES = 1024L
+
+    fun tinyAsr(modelBytes: Long, tinyVadBytes: Long, sherpaVadBytes: Long): Boolean {
+        return modelBytes >= TINYASR_MODEL_MIN_BYTES &&
+            tinyVadBytes >= TINYASR_VAD_MIN_BYTES &&
+            sherpaVadBytes >= VAD_MIN_BYTES
+    }
 
     fun streaming(
         encoderBytes: Long,

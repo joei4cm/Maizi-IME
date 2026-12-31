@@ -375,6 +375,14 @@ class CandidatesView(
             VMode.isActive(inputPanel.preedit.toString()),
         )?.let { return selectAtVisiblePosition(it) }
 
+        // 英文 WordHint 和联想阶段空格不选词，交给后面的按键路径。
+        if (event.keyCode == KeyEvent.KEYCODE_SPACE &&
+            HardwareShortcutResolver.matchesCandidate1Plain(event) &&
+            !fcitx.runImmediately { service.spaceSelectsCandidate(this) }
+        ) {
+            return false
+        }
+
         return selectBySequence(event)
     }
 

@@ -28,12 +28,14 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
 
 /**
  * 管理本地语音输入所需的模型文件。VAD 两档共用；ASR 按 [VoiceAsrKind] 分目录存放。
  *
  *  - SenseVoice：`model.int8.onnx` / `tokens.txt`（约 230MB）
  *  - Qwen3-ASR：`qwen3/{conv_frontend,encoder.int8,decoder.int8,tokenizer/}`（约 940MB）
+ *  - TinyASR：`tinyasr/zh.tzf`（约 36MB 下载，解压后约 48MB）
  *  - `silero_vad.onnx`：静音断句，共用
  *
  * 模型不打进 APK，首次使用按需下载到外部私有目录。
@@ -62,6 +64,11 @@ object VoiceModelManager {
     private const val STREAM_HF =
         "lujihong/sherpa-onnx-asr/resolve/main/" +
             "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
+    /** 固定到打包的 libtinyasr_jni.so 能读的版本，上游换格式后旧安装包仍能下载。 */
+    private const val TINYASR_HF =
+        "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/zh.tzf.gz"
+    private const val TINYASR_VAD_HF =
+        "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz"
 
     private const val SENSE_VOICE_TARBALL_URL =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" +
@@ -77,6 +84,11 @@ object VoiceModelManager {
     private const val STREAM_TARBALL_URL =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" +
             "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
+
+    private const val TINYASR_GITHUB_URL =
+        "https://github.com/dkaraush/tinyasr/raw/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/zh.tzf.gz"
+    private const val TINYASR_VAD_GITHUB_URL =
+        "https://github.com/dkaraush/tinyasr/raw/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/silero_vad.onnx.gz"
 
     private const val PROGRESS_STEP_BYTES = 256L * 1024L
 
@@ -107,6 +119,12 @@ object VoiceModelManager {
     val streamDecoderFile = File(streamDir, "decoder.onnx")
     val streamJoinerFile = File(streamDir, "joiner.int8.onnx")
     val streamTokensFile = File(streamDir, "tokens.txt")
+
+    val tinyAsrDir = File(modelDir, "tinyasr")
+    val tinyAsrModelFile = File(tinyAsrDir, "zh.tzf")
+    val tinyAsrVadFile = File(tinyAsrDir, "silero_vad.onnx")
+    private val tinyAsrGzFile = File(tinyAsrDir, "zh.tzf.gz")
+    private val tinyAsrVadGzFile = File(tinyAsrDir, "silero_vad.onnx.gz")
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -153,6 +171,7 @@ object VoiceModelManager {
     private val kindChangeListener = ManagedPreference.OnChangeListener<VoiceAsrKind> { _, kind ->
         VoiceRecognizer.release()
         VoiceStreamingRecognizer.release()
+        VoiceTinyAsrRecognizer.release()
         refreshState(kind)
     }
 
@@ -179,6 +198,20 @@ object VoiceModelManager {
         return filesReady(VoiceAsrKind.Streaming)
     }
 
+    /**
+     * 当前引擎说话时用哪份模型做预览。
+     * TinyASR 自己出字；其余引擎仍走流式 X-ASR。
+     */
+    fun previewKind(): VoiceAsrKind {
+        return if (selectedKind() == VoiceAsrKind.TinyAsr) VoiceAsrKind.TinyAsr
+        else VoiceAsrKind.Streaming
+    }
+
+    fun isPreviewReady(): Boolean {
+        ensureKindWatch()
+        return filesReady(previewKind())
+    }
+
     fun isDownloadingSelected(): Boolean {
         return downloadJob?.isActive == true && downloadingKind == selectedKind()
     }
@@ -195,6 +228,8 @@ object VoiceModelManager {
             VoiceAsrKind.Streaming ->
                 listOf(streamEncoderFile, streamDecoderFile, streamJoinerFile, streamTokensFile)
                     .sumOf { if (it.exists()) it.length() else 0L }
+            VoiceAsrKind.TinyAsr ->
+                listOf(tinyAsrModelFile, tinyAsrVadFile).sumOf { if (it.exists()) it.length() else 0L }
             VoiceAsrKind.SenseVoice ->
                 listOf(modelFile, tokensFile).sumOf { if (it.exists()) it.length() else 0L }
             VoiceAsrKind.Qwen3 ->
@@ -225,6 +260,7 @@ object VoiceModelManager {
         }
         when (kind) {
             VoiceAsrKind.Streaming -> streamDir.deleteRecursively()
+            VoiceAsrKind.TinyAsr -> tinyAsrDir.deleteRecursively()
             VoiceAsrKind.SenseVoice -> {
                 modelFile.delete()
                 tokensFile.delete()
@@ -242,6 +278,7 @@ object VoiceModelManager {
         }
         VoiceRecognizer.release()
         VoiceStreamingRecognizer.release()
+        VoiceTinyAsrRecognizer.release()
         downloadErrors.remove(kind)
         refreshState()
     }
@@ -254,6 +291,11 @@ object VoiceModelManager {
                 streamDecoderFile.length(),
                 streamJoinerFile.length(),
                 streamTokensFile.length(),
+                vad,
+            )
+            VoiceAsrKind.TinyAsr -> VoiceAsrReady.tinyAsr(
+                tinyAsrModelFile.length(),
+                tinyAsrVadFile.length(),
                 vad,
             )
             VoiceAsrKind.SenseVoice -> VoiceAsrReady.senseVoice(
@@ -335,6 +377,7 @@ object VoiceModelManager {
                 }
                 when (kind) {
                     VoiceAsrKind.Streaming -> downloadStreaming(kind)
+                    VoiceAsrKind.TinyAsr -> downloadTinyAsr(kind)
                     VoiceAsrKind.SenseVoice -> downloadSenseVoice(kind)
                     VoiceAsrKind.Qwen3 -> downloadQwen3(kind)
                 }
@@ -379,6 +422,9 @@ object VoiceModelManager {
                     sizedOrZero(streamDecoderFile, VoiceAsrReady.STREAM_DECODER_MIN_BYTES) +
                     sizedOrZero(streamJoinerFile, VoiceAsrReady.STREAM_JOINER_MIN_BYTES) +
                     sizedOrZero(streamTokensFile, VoiceAsrReady.STREAM_TOKENS_MIN_BYTES)
+            VoiceAsrKind.TinyAsr ->
+                sizedOrZero(tinyAsrModelFile, VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) +
+                    sizedOrZero(tinyAsrVadFile, VoiceAsrReady.TINYASR_VAD_MIN_BYTES)
             VoiceAsrKind.SenseVoice ->
                 sizedOrZero(modelFile, VoiceAsrReady.SENSE_VOICE_MODEL_MIN_BYTES) +
                     sizedOrZero(tokensFile, VoiceAsrReady.SENSE_VOICE_TOKENS_MIN_BYTES)
@@ -464,6 +510,80 @@ object VoiceModelManager {
             }
         }
         publishCatalog()
+    }
+
+    /**
+     * 第一次按语音时补齐当前预览模型。TinyASR 只下自己那一份；其余引擎仍下流式 X-ASR。
+     */
+    @Synchronized
+    fun ensurePreviewDownloaded(onSuccess: (() -> Unit)? = null, onFailure: ((String) -> Unit)? = null) {
+        if (previewKind() == VoiceAsrKind.TinyAsr) {
+            ensureDownloaded(VoiceAsrKind.TinyAsr, onSuccess, onFailure)
+        } else {
+            ensureStreamingDownloaded(onSuccess, onFailure)
+        }
+    }
+
+    private fun downloadTinyAsr(kind: VoiceAsrKind) {
+        if (filesReady(VoiceAsrKind.TinyAsr)) return
+        tinyAsrDir.mkdirs()
+        if (tinyAsrModelFile.length() < VoiceAsrReady.TINYASR_MODEL_MIN_BYTES) {
+            downloadFirst(
+                hfFiles(TINYASR_HF) + githubMirrors(TINYASR_GITHUB_URL),
+                tinyAsrGzFile,
+                VoiceAsrReady.TINYASR_GZ_MIN_BYTES,
+            ) { done, total ->
+                emitProgress(kind, done, if (total > 0) total else expectedBytes(kind))
+            }
+            gunzipTinyAsr(
+                tinyAsrGzFile,
+                tinyAsrModelFile,
+                VoiceAsrReady.TINYASR_MODEL_MIN_BYTES,
+                check = { looksLikeTinyAsrModel(it) },
+            )
+        }
+        if (tinyAsrVadFile.length() < VoiceAsrReady.TINYASR_VAD_MIN_BYTES) {
+            downloadFirst(
+                hfFiles(TINYASR_VAD_HF) + githubMirrors(TINYASR_VAD_GITHUB_URL),
+                tinyAsrVadGzFile,
+                VoiceAsrReady.TINYASR_VAD_GZ_MIN_BYTES,
+            ) { done, _ ->
+                emitProgress(kind, expectedBytes(kind) - 2L * 1024 * 1024 + done, expectedBytes(kind))
+            }
+            gunzipTinyAsr(
+                tinyAsrVadGzFile,
+                tinyAsrVadFile,
+                VoiceAsrReady.TINYASR_VAD_MIN_BYTES,
+                check = { true },
+            )
+        }
+    }
+
+    /** 压缩包只用一次。解压失败也删掉，下次重试会重新下载。 */
+    private fun gunzipTinyAsr(gz: File, dest: File, minBytes: Long, check: (File) -> Boolean) {
+        val part = File(dest.parentFile, dest.name + ".part")
+        part.delete()
+        try {
+            GZIPInputStream(gz.inputStream()).use { input ->
+                copyToFile(input, part)
+            }
+            if (part.length() < minBytes || !check(part)) {
+                throw IOException("${dest.name} too small or invalid (${part.length()})")
+            }
+            renameOrThrow(part, dest)
+        } finally {
+            part.delete()
+            gz.delete()
+        }
+    }
+
+    private fun looksLikeTinyAsrModel(file: File): Boolean {
+        file.inputStream().use { ins ->
+            val buf = ByteArray(4)
+            val n = ins.read(buf)
+            if (n < 3) return false
+            return buf.decodeToString(0, 3) == "TZF"
+        }
     }
 
     private fun downloadStreaming(kind: VoiceAsrKind) {

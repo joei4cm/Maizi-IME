@@ -25,10 +25,12 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import org.fcitx.fcitx5.android.data.prefs.EnglishInputMode
 import org.fcitx.fcitx5.android.input.keyboard.SoftPinyinPrefix
 import org.fcitx.fcitx5.android.input.keyboard.SoftTouchLattice
 import org.fcitx.fcitx5.android.input.keyboard.SoftTouchMerge
 import org.fcitx.fcitx5.android.input.keyboard.SoftTouchRank
+import org.fcitx.fcitx5.android.input.keyboard.SpaceCandidatePick
 import org.fcitx.fcitx5.android.input.swipe.FlyTextAction
 import org.fcitx.fcitx5.android.input.swipe.FlyTextDownAction
 import org.fcitx.fcitx5.android.input.swipe.FlyTextPaging
@@ -392,6 +394,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                             }
                             return@event
                         }
+                        if (keyEvent.action == KeyEvent.ACTION_DOWN) clearVoicePredictions()
                         if (interceptHardwareEnter(keyEvent)) return@event
                         currentInputConnection?.sendKeyEvent(keyEvent)
                         return@event
@@ -417,6 +420,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 }
             }
             is FcitxEvent.ClientPreeditEvent -> {
+                if (event.data.isNotEmpty()) clearVoicePredictions()
                 updateComposingText(event.data)
             }
             is FcitxEvent.DeleteSurroundingEvent -> {
@@ -424,6 +428,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 handleDeleteSurrounding(before, after)
             }
             is FcitxEvent.IMChangeEvent -> {
+                clearVoicePredictions()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     val im = event.data.uniqueName
                     val subtype = SubtypeManager.subtypeOf(im) ?: return
@@ -719,6 +724,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private fun handleBackspaceKey() {
+        clearVoicePredictions()
         val lastSelection = selection.latest
         if (lastSelection.isNotEmpty()) {
             selection.predict(lastSelection.start)
@@ -750,6 +756,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private fun handleReturnKey() {
+        clearVoicePredictions()
         val action = editorActionForReturn()
         if (action == null) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
@@ -934,6 +941,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
             FlyTextDownAction.DismissPrediction -> {
                 playHardwareSound(InputFeedbacks.SoundEffect.Standard)
+                clearVoicePredictions()
                 postFcitxJob { reset() }
                 true
             }
@@ -1017,6 +1025,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     fun commitText(text: String, cursor: Int = -1) {
         val ic = currentInputConnection ?: return
+        clearVoicePredictions()
         inputView?.onCommitText(text)
         effectsOverlay?.onCommit(text)
         if (composing.isNotEmpty() && composingText.toString() == text) {
@@ -1141,6 +1150,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     var lastPagedCandidateData = FcitxEvent.PagedCandidateEvent.Data.Empty
 
     /** 语音上屏后的本地联想候选。点选时直接 commit，不走引擎 select。 */
+    @Volatile
     var voicePredictionsShowing = false
         private set
 
@@ -1163,12 +1173,38 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     fun clearVoicePredictions() {
         if (!voicePredictionsShowing) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            lifecycleScope.launch { clearVoicePredictions() }
+            return
+        }
         voicePredictionsShowing = false
         lastCandidateListData = FcitxEvent.CandidateListEvent.Data()
         lastPagedCandidateData = FcitxEvent.PagedCandidateEvent.Data.Empty
         inputView?.presentLocalCandidates(lastCandidateListData)
         candidatesView?.presentLocalCandidates(lastPagedCandidateData)
         refreshFlyTextState()
+    }
+
+    /**
+     * 空格能否选首选。不能选时在这里收起联想，调用方把空格照常交给引擎。
+     * 英文组词只写 client preedit，所以两处预编辑都要看。
+     */
+    suspend fun spaceSelectsCandidate(api: FcitxAPI): Boolean {
+        val composing = touchProbeActive ||
+            api.clientPreeditCached.isNotEmpty() || api.inputPanelCached.preedit.isNotEmpty()
+        val pickKey = !EnglishInputMode.spaceCommitsTypedLetters(api.inputMethodEntryCached.uniqueName)
+        when (SpaceCandidatePick.decide(pickKey, composing)) {
+            SpaceCandidatePick.Action.SelectCandidate -> return true
+            SpaceCandidatePick.Action.PassThrough -> {}
+            SpaceCandidatePick.Action.DismissPrediction -> {
+                if (voicePredictionsShowing) {
+                    clearVoicePredictions()
+                } else if (!api.isEmpty()) {
+                    api.reset()
+                }
+            }
+        }
+        return false
     }
 
     fun commitVoicePrediction(text: String) {
@@ -3199,6 +3235,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // Avoid disrupting transient editor focus (e.g. floating search panels) when
         // only the input view is being hidden but the input session is still alive.
         if (finishingInput) {
+            clearVoicePredictions()
             postFcitxJob {
                 focusOutIn()
             }
@@ -3216,6 +3253,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        clearVoicePredictions()
         Timber.d("onFinishInput: currentInputStarted=$currentInputStarted isInputViewShown=$isInputViewShown")
         clearAltLatchAndMetaState()
         hardwareKeyDispatch.cancelAllLongPressSymbols()

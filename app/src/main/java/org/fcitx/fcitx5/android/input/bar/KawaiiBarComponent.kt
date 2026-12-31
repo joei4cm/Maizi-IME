@@ -47,7 +47,6 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.translation.TranslationChipHelper
 import org.fcitx.fcitx5.android.data.translation.TranslationCommit
-import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
 import org.fcitx.fcitx5.android.data.voice.VoiceModelManager
 import org.fcitx.fcitx5.android.input.StatusIconMapping
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.State.ClickToAttachWindow
@@ -475,10 +474,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             return
         }
         when {
-            VoiceModelManager.isDownloadInProgress() && !VoiceModelManager.isStreamingReady() ->
+            VoiceModelManager.isDownloadInProgress() && !VoiceModelManager.isPreviewReady() ->
                 context.toast(R.string.voice_input_model_downloading)
 
-            VoiceModelManager.isStreamingReady() -> {
+            VoiceModelManager.isPreviewReady() -> {
                 voiceInputController.start()
                 if (voiceInputController.state == VoiceInputController.State.Recording) {
                     context.toast(R.string.voice_input_listening)
@@ -486,9 +485,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             }
 
             else -> {
-                val mb = VoiceAsrKind.Streaming.approxSizeMb
+                val mb = VoiceModelManager.previewKind().approxSizeMb
                 context.toast(context.getString(R.string.voice_input_model_download_start, mb))
-                VoiceModelManager.ensureStreamingDownloaded(
+                VoiceModelManager.ensurePreviewDownloaded(
                     onSuccess = {
                         context.toast(R.string.voice_input_model_download_done)
                     },

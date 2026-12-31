@@ -48,7 +48,7 @@ object VoiceRecognizer {
             if (sameKind && languageOk) return true
             release()
         }
-        if (kind == VoiceAsrKind.Streaming) return false
+        if (kind == VoiceAsrKind.Streaming || kind == VoiceAsrKind.TinyAsr) return false
         if (!VoiceModelManager.isReady(kind)) return false
         return try {
             recognizer = OfflineRecognizer(config = configFor(kind, language))
@@ -67,6 +67,7 @@ object VoiceRecognizer {
         val threads = asrThreadCount(kind)
         val modelConfig = when (kind) {
             VoiceAsrKind.Streaming -> error("streaming uses VoiceStreamingRecognizer")
+            VoiceAsrKind.TinyAsr -> error("TinyASR uses VoiceTinyAsrRecognizer")
             VoiceAsrKind.SenseVoice -> OfflineModelConfig(
                 senseVoice = OfflineSenseVoiceModelConfig(
                     model = VoiceModelManager.modelFile.absolutePath,
@@ -102,7 +103,7 @@ object VoiceRecognizer {
         val cpus = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         return when (kind) {
             VoiceAsrKind.Qwen3 -> min(4, cpus.coerceAtLeast(2))
-            VoiceAsrKind.SenseVoice, VoiceAsrKind.Streaming -> min(2, cpus)
+            VoiceAsrKind.SenseVoice, VoiceAsrKind.Streaming, VoiceAsrKind.TinyAsr -> min(2, cpus)
         }
     }
 
