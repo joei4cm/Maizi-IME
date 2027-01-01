@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import org.fcitx.fcitx5.android.data.rime.RimeApplyState
 import org.fcitx.fcitx5.android.data.rime.RimeDeployState
 import org.fcitx.fcitx5.android.data.rime.RimeDownloadablePack
+import org.fcitx.fcitx5.android.data.rime.RimePackStore
 import org.fcitx.fcitx5.android.data.rime.RimeSchemaSwitcher
 import org.fcitx.fcitx5.android.input.keyboard.PinyinEngineKind
 import timber.log.Timber
@@ -46,6 +47,16 @@ object ChinesePinyinEngine {
         return cycle[(cycle.indexOf(current) + 1) % cycle.size]
     }
 
+    /**
+     * 中州韵已经在跑时，方案文件或方案包换了才需要重启。
+     * 刚启动的那一次由引擎自己的维护完成，再加载会把同一份词库编两遍。
+     */
+    fun needsRimeReload(
+        yamlChanged: Boolean,
+        packReplaced: Boolean,
+        rimeWasRunning: Boolean,
+    ): Boolean = rimeWasRunning && (yamlChanged || packReplaced)
+
     fun shouldActivate(current: String, uniqueName: String, force: Boolean = false): String? {
         if (current == uniqueName) return null
         if (force || current in bundledNames) return uniqueName
@@ -55,12 +66,10 @@ object ChinesePinyinEngine {
 
 /**
  * @param forceActivate 用户点选时强制切到该引擎；启动恢复时勿抢当前 IM
- * @param forceDeploy 用户重试时强制 Deploy；否则仅在 schema/pack 指纹变化时 Deploy
  */
 suspend fun FcitxAPI.syncChinesePinyinEngine(
     kind: PinyinEngineKind,
     forceActivate: Boolean = false,
-    forceDeploy: Boolean = false,
 ) {
     val uniqueName = kind.uniqueName
     if (availableIme().none { it.uniqueName == uniqueName }) {
@@ -69,6 +78,9 @@ suspend fun FcitxAPI.syncChinesePinyinEngine(
     }
 
     val schemaId = kind.rimeSchemaId
+    var yamlChanged = false
+    var rimeWasRunning = false
+    var packReplaced = false
     if (schemaId != null) {
         if (kind.needsDownload && !RimeDownloadablePack.isReady(kind)) {
             Timber.i("rime pack not ready yet kind=%s; skip schema switch", kind)
@@ -76,7 +88,9 @@ suspend fun FcitxAPI.syncChinesePinyinEngine(
         }
         RimeApplyState.begin(kind)
         try {
-            RimeSchemaSwitcher.apply(schemaId)
+            rimeWasRunning = currentIme().uniqueName == ChinesePinyinEngine.RIME
+            packReplaced = RimePackStore.consumeFilesReplaced()
+            yamlChanged = RimeSchemaSwitcher.apply(schemaId)
         } catch (e: Exception) {
             RimeApplyState.end(kind)
             throw e
@@ -101,23 +115,34 @@ suspend fun FcitxAPI.syncChinesePinyinEngine(
         }
 
         if (schemaId != null) {
-            val needDeploy = forceDeploy || !RimeDeployState.isCurrent(schemaId)
-            if (needDeploy) {
-                RimeSchemaSwitcher.deploy(this)
-                RimeDeployState.mark(schemaId)
-            } else {
-                Timber.i("rime deploy skipped; fingerprint current for %s", schemaId)
-            }
             waitForRimeMaintenance()
+            val workspaceReady = RimeDeployState.workspaceReady(schemaId)
+            if (ChinesePinyinEngine.needsRimeReload(yamlChanged, packReplaced, rimeWasRunning) ||
+                (!workspaceReady && !rimeInMaintenance())
+            ) {
+                RimeSchemaSwitcher.reload(this)
+                waitForRimeMaintenance()
+            } else {
+                Timber.i(
+                    "rime reload skipped; yamlChanged=%s packReplaced=%s running=%s ready=%s",
+                    yamlChanged,
+                    packReplaced,
+                    rimeWasRunning,
+                    workspaceReady,
+                )
+            }
+            if (!rimeInMaintenance() && RimeDeployState.workspaceReady(schemaId)) {
+                RimeDeployState.mark(schemaId)
+            }
         }
     } finally {
         if (schemaId != null) RimeApplyState.end(kind)
     }
 }
 
-/** Deploy 请求返回时维护线程往往还在跑，等到真正结束再放开键盘。 */
+/** 维护线程往往还在跑。首次编译大词库可能要几分钟，等到真正结束再放开键盘。 */
 private suspend fun FcitxAPI.waitForRimeMaintenance() {
-    repeat(300) {
+    repeat(6000) {
         if (!rimeInMaintenance()) return
         delay(100)
     }

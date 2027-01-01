@@ -14,6 +14,13 @@ object RimePaths {
             it.mkdirs()
         }
 
+    /**
+     * 部署指纹和当前方案包标记放在用户目录外面。
+     * librime 的快速检查会看 `data/rime/` 自己的修改时间，目录里再写标记会让下次启动重新维护。
+     */
+    fun metaDir(): File =
+        File(userDir().parentFile ?: userDir(), "rime-meta").also { it.mkdirs() }
+
     fun githubMirrors(url: String): List<String> = listOf(
         url,
         "https://ghfast.top/$url",

@@ -20,6 +20,11 @@ object RimePackStore {
     const val ID_MINT = "mint"
 
     private const val ACTIVE_MARKER = ".tapfeet_active_pack"
+
+    /** 本进程里刚把方案包替换进用户目录，已在跑的中州韵还拿着旧词库。 */
+    @Volatile
+    var filesReplaced: Boolean = false
+        private set
     private const val PACK_MARKER = ".tapfeet_pack"
 
     fun packsRoot(): File =
@@ -30,7 +35,25 @@ object RimePackStore {
 
     fun packMarker(packId: String): File = File(packDir(packId), PACK_MARKER)
 
-    fun activeMarkerFile(): File = File(RimePaths.userDir(), ACTIVE_MARKER)
+    fun activeMarkerFile(): File = File(RimePaths.metaDir(), ACTIVE_MARKER)
+
+    fun legacyActiveMarkerFile(): File = File(RimePaths.userDir(), ACTIVE_MARKER)
+
+    /** 旧标记在 `data/rime/` 里，挪走以免目录修改时间触发重新维护。 */
+    fun migrateActiveMarker() {
+        val legacy = legacyActiveMarkerFile()
+        if (!legacy.isFile) return
+        val current = activeMarkerFile()
+        if (!current.isFile) {
+            current.writeText(legacy.readText())
+        }
+        legacy.delete()
+    }
+
+    fun clearActiveMarker() {
+        activeMarkerFile().delete()
+        legacyActiveMarkerFile().delete()
+    }
 
     fun isPackCached(packId: String, version: String): Boolean {
         val marker = packMarker(packId)
@@ -38,8 +61,12 @@ object RimePackStore {
     }
 
     fun readActive(): Pair<String, String>? {
-        val f = activeMarkerFile()
-        if (!f.isFile) return null
+        val current = activeMarkerFile()
+        val f = when {
+            current.isFile -> current
+            legacyActiveMarkerFile().isFile -> legacyActiveMarkerFile()
+            else -> return null
+        }
         val lines = f.readText().trim().lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.size < 2) return null
         return lines[0] to lines[1]
@@ -73,8 +100,15 @@ object RimePackStore {
         copyTree(src, dest)
         activeMarkerFile().writeText("$packId\n$version\n")
         RimeDeployState.invalidate()
+        filesReplaced = true
         Timber.i("rime pack activated: %s@%s -> %s", packId, version, dest.absolutePath)
         return true
+    }
+
+    fun consumeFilesReplaced(): Boolean {
+        val replaced = filesReplaced
+        filesReplaced = false
+        return replaced
     }
 
     /** 删除某套缓存（不影响当前 active，除非调方随后处理）。 */
@@ -88,10 +122,6 @@ object RimePackStore {
     private fun clearActiveDir(dir: File) {
         dir.mkdirs()
         dir.listFiles()?.forEach { child ->
-            if (child.name == ACTIVE_MARKER) {
-                child.delete()
-                return@forEach
-            }
             // 不删用户可能放的无关隐藏文件以外的内容：整包替换，清空非 marker
             child.deleteRecursively()
         }

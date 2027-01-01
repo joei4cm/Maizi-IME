@@ -5,6 +5,7 @@
 
 package org.fcitx.fcitx5.android.data.rime
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,5 +38,26 @@ class RimeSchemaSwitcherTest {
     fun customYamlPointsAtMint() {
         val yaml = RimeSchemaSwitcher.customYaml(RimeSchemaSwitcher.RIME_MINT)
         assertTrue(yaml.contains("schema: rime_mint"))
+    }
+
+    @Test
+    fun unchangedYamlKeepsModificationTime() {
+        val file = kotlin.io.path.createTempFile(suffix = ".yaml").toFile()
+        try {
+            val yaml = RimeSchemaSwitcher.customYaml(RimeSchemaSwitcher.LUNA_SIMP)
+            assertTrue(RimeSchemaSwitcher.writeIfChanged(file, yaml))
+            val writtenAt = file.lastModified()
+            Thread.sleep(20)
+            assertFalse(RimeSchemaSwitcher.writeIfChanged(file, yaml))
+            assertEquals(writtenAt, file.lastModified())
+            assertTrue(
+                RimeSchemaSwitcher.writeIfChanged(
+                    file,
+                    RimeSchemaSwitcher.customYaml(RimeSchemaSwitcher.RIME_ICE),
+                ),
+            )
+        } finally {
+            file.delete()
+        }
     }
 }

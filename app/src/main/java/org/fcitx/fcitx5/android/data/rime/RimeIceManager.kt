@@ -96,7 +96,7 @@ object RimeIceManager {
         // 兼容旧互斥 API：不再清缓存，仅清 active 标记（若当前是本包）
         val active = RimePackStore.readActive()
         if (active?.first == PACK_ID) {
-            RimePackStore.activeMarkerFile().delete()
+            RimePackStore.clearActiveMarker()
         }
         refreshState()
     }
@@ -135,7 +135,7 @@ object RimeIceManager {
         downloadJob = null
         RimePackStore.deletePackCache(PACK_ID)
         if (RimePackStore.readActive()?.first == PACK_ID) {
-            RimePackStore.activeMarkerFile().delete()
+            RimePackStore.clearActiveMarker()
         }
         mutableState.value = State.NotDownloaded
     }
