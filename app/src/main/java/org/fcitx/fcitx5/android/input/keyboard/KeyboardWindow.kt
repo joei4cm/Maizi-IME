@@ -11,12 +11,22 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import androidx.annotation.Keep
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.transition.Slide
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
+import org.fcitx.fcitx5.android.core.ChinesePinyinEngine
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.core.InputMethodEntry
+import org.fcitx.fcitx5.android.core.rimeInMaintenance
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.rime.RimeApplyState
 import org.fcitx.fcitx5.android.data.prefs.CustomKeyConfig
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
@@ -163,7 +173,12 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             }
         }
 
+    private var loadMonitor: Job? = null
+
     private val keyActionListener = KeyActionListener { it, source ->
+        if (PinyinLoadGate.locked && it !is KeyAction.LangSwitchAction) {
+            return@KeyActionListener
+        }
         if (it is KeyAction.LayoutSwitchAction) {
             switchLayout(it.act)
         } else {
@@ -209,6 +224,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             it.onAttach()
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+            it.setInputLocked(PinyinLoadGate.locked)
         }
     }
 
@@ -311,6 +327,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
         SoftPinyinPrefix.onImeUpdate(ime.uniqueName)
         currentKeyboard?.onInputMethodUpdate(ime)
+        service.lifecycleScope.launch { refreshLoadLock() }
     }
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
@@ -339,15 +356,53 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             it.onAttach()
         }
         notifyBarLayoutChanged()
+        startLoadMonitor()
     }
 
     override fun onDetached() {
+        loadMonitor?.cancel()
+        loadMonitor = null
         currentKeyboard?.let {
             it.onDetach()
             it.keyActionListener = null
             it.popupActionListener = null
         }
         popup.dismissAll()
+    }
+
+    private fun startLoadMonitor() {
+        applyLoadLock(true)
+        if (loadMonitor?.isActive == true) return
+        loadMonitor = service.lifecycleScope.launch {
+            while (isActive) {
+                refreshLoadLock()
+                delay(200)
+            }
+        }
+    }
+
+    private suspend fun refreshLoadLock() {
+        val ready = runCatching { fcitx.runImmediately { isReady } }.getOrDefault(false)
+        if (!ready) {
+            applyLoadLock(true)
+            return
+        }
+        val locked = fcitx.runOnReady {
+            val ime = currentIme().uniqueName
+            val applying = RimeApplyState.applying.value != null
+            val maintenance = ime == ChinesePinyinEngine.RIME && rimeInMaintenance()
+            PinyinLoadGate.shouldLock(true, ime, applying, maintenance)
+        }
+        withContext(Dispatchers.Main) { applyLoadLock(locked) }
+    }
+
+    private fun applyLoadLock(locked: Boolean) {
+        PinyinLoadGate.update(locked)
+        keyboards.forEach { (name, keyboard) ->
+            keyboard.setInputLocked(locked && name != NumberKeyboard.Name)
+        }
+        currentKeyboard?.setInputLocked(locked && currentKeyboardName != NumberKeyboard.Name)
+        bar.setPinyinLoading(locked && currentKeyboardName != NumberKeyboard.Name)
     }
 
     // Call this when

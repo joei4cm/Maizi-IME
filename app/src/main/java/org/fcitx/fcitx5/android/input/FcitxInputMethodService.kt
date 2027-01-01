@@ -347,7 +347,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                         FcitxKeyMapping.FcitxKey_Left -> handleArrowKey(KeyEvent.KEYCODE_DPAD_LEFT)
                         FcitxKeyMapping.FcitxKey_Right -> handleArrowKey(KeyEvent.KEYCODE_DPAD_RIGHT)
                         else -> if (it.unicode > 0) {
-                            commitText(Character.toString(it.unicode))
+                            // Engine still loading: do not commit the raw Latin letter.
+                            if (!org.fcitx.fcitx5.android.input.keyboard.PinyinLoadGate.locked) {
+                                commitText(Character.toString(it.unicode))
+                            }
                         } else {
                             Timber.w("Unhandled Virtual KeyEvent: $it")
                         }
@@ -2193,6 +2196,13 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             return false
         }
 
+        // 拼音引擎还没就绪时，字母键不要漏成英文。
+        if (org.fcitx.fcitx5.android.input.keyboard.PinyinLoadGate.locked &&
+            keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z
+        ) {
+            return true
+        }
+
         // 伪修饰键（Fn / Sym）的按住状态 + tap-hold 挂起消解。刻意放在捕获页早退**之后**：
         // 捕获页里的按键是给对话框录键位用的，不该污染「Fn 是否按着」这种运行期状态。
         // 也必须早于下面所有派发分支，动作快捷键（`handleHardwareActionShortcut`）要读它。
@@ -2382,6 +2392,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
         if (currentInputEditorInfo.privateImeOptions?.contains(KeyCaptureFlag) == true) {
             return false
+        }
+
+        if (org.fcitx.fcitx5.android.input.keyboard.PinyinLoadGate.locked &&
+            keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z
+        ) {
+            return true
         }
 
         // 伪修饰键抬起：清掉按住状态。放在最前面 —— 下面几条路径都可能提前 return

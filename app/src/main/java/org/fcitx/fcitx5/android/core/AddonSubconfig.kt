@@ -16,6 +16,13 @@ suspend fun FcitxAPI.reloadQuickPhrase() = setAddonSubConfig("quickphrase", "edi
 
 suspend fun FcitxAPI.reloadPinyinCustomPhrase() = setAddonSubConfig("pinyin", "customphrase")
 
+/** Rime 正在 Deploy / 维护时按键还不能组字。查不到这项时当作已经就绪。 */
+suspend fun FcitxAPI.rimeInMaintenance(): Boolean {
+    val root = getAddonSubConfig("rime", "maintenance")
+    val active = root.findByName("cfg")?.findByName("Active")?.value ?: return false
+    return active.equals("True", ignoreCase = true)
+}
+
 /**
  * A single entry in the pinyin user dictionary (an auto-learned word).
  */

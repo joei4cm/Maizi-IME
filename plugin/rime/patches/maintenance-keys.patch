@@ -1,0 +1,72 @@
+diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
+index cdaaa3d..4681fb8 100644
+--- a/src/rimeengine.cpp
++++ b/src/rimeengine.cpp
+@@ -327,6 +327,14 @@ void RimeEngine::setSubConfig(const std::string &path,
+     }
+ }
+ 
++const Configuration *RimeEngine::getSubConfig(const std::string &path) const {
++    if (path != "maintenance") {
++        return nullptr;
++    }
++    maintenanceConfig_.active.setValue(api_ && api_->is_maintenance_mode());
++    return &maintenanceConfig_;
++}
++
+ void RimeEngine::updateConfig() {
+     RIME_DEBUG() << "Rime UpdateConfig";
+     if (constructed_ && factory_.registered()) {
+diff --git a/src/rimeengine.h b/src/rimeengine.h
+index a87c78b..1f9e081 100644
+--- a/src/rimeengine.h
++++ b/src/rimeengine.h
+@@ -75,6 +75,9 @@ FCITX_CONFIG_ENUM_NAME_WITH_I18N(SwitchInputMethodBehavior, N_("Clear"),
+                                  N_("Commit composing text"),
+                                  N_("Commit commit preview"))
+ 
++FCITX_CONFIGURATION(RimeMaintenanceConfig,
++                    Option<bool> active{this, "Active", "Active", false};)
++
+ FCITX_CONFIGURATION(
+     RimeEngineConfig,
+     OptionWithAnnotation<PreeditMode, PreeditModeI18NAnnotation> preeditMode{
+@@ -130,6 +133,7 @@ public:
+     auto &factory() { return factory_; }
+ 
+     const Configuration *getConfig() const override { return &config_; }
++    const Configuration *getSubConfig(const std::string &path) const override;
+     void setConfig(const RawConfig &config) override {
+         config_.load(config, true);
+         safeSaveAsIni(config_, "conf/rime.conf");
+@@ -203,6 +207,7 @@ private:
+     SimpleAction syncAction_;
+ 
+     RimeEngineConfig config_;
++    mutable RimeMaintenanceConfig maintenanceConfig_;
+     std::unordered_map<std::string, std::unordered_map<std::string, bool>>
+         appOptions_;
+ 
+diff --git a/src/rimestate.cpp b/src/rimestate.cpp
+index 3f71019..28892a8 100644
+--- a/src/rimestate.cpp
++++ b/src/rimestate.cpp
+@@ -173,10 +173,18 @@ void RimeState::keyEvent(KeyEvent &event) {
+ 
+     auto *api = engine_->api();
+     if (api->is_maintenance_mode()) {
++        // Maintenance cannot compose yet. Accept the key so fcitx does not
++        // treat it as unhandled and commit the raw Latin letter.
++        if (!event.isRelease()) {
++            event.filterAndAccept();
++        }
+         return;
+     }
+     auto session = this->session();
+     if (!session) {
++        if (!event.isRelease()) {
++            event.filterAndAccept();
++        }
+         return;
+     }
+ 

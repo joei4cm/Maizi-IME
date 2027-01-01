@@ -251,10 +251,19 @@ class TextKeyboard(
         }
     }
 
+    override fun onPinyinLoading(loading: Boolean) {
+        lastIme?.let { updateSpaceBarLabel(it) }
+        updateLangSwitchKey(loading || showLangSwitchKey.getValue())
+    }
+
     private fun updateSpaceBarLabel(ime: InputMethodEntry) {
         // Gboard-like space badge; English adds commit-mode so Space ≠ “首选”习惯不打架。
         space.mainText.apply {
-            text = EnglishInputMode.spaceBarLabel(context, ime)
+            text = if (org.fcitx.fcitx5.android.input.keyboard.PinyinLoadGate.locked) {
+                context.getString(org.fcitx.fcitx5.android.R.string.pinyin_loading)
+            } else {
+                EnglishInputMode.spaceBarLabel(context, ime)
+            }
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
             alpha = 0.85f

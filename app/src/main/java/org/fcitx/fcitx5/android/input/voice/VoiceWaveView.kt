@@ -13,8 +13,8 @@ import android.view.View
 /**
  * 语音输入动效：替代工具栏麦克风按钮。
  *
- * - 录音中：圆随音量呼吸，外圈光晕跟着音量张开；
- * - 识别中：两道圆环向外扩，表示还在改写。
+ * - 录音中：没声音时静止；有声音时涟漪跟着音量张开；
+ * - 识别中：转圈，表示正在收尾。
  */
 class VoiceWaveView(context: Context) : View(context) {
 
@@ -54,24 +54,43 @@ class VoiceWaveView(context: Context) : View(context) {
         val cy = height / 2f
         val base = minOf(width, height) / 2f
         if (indeterminate) {
-            // 识别中：两道错开的圆环向外扩，表示还在改写。
+            // 识别中：一道圆弧转圈，表示正在收尾。
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = base * 0.12f
-            for (i in 0 until 2) {
-                val phase = ((t * 1.4f) + i * 0.5f) % 1f
-                paint.alpha = ((1f - phase) * 220).toInt().coerceIn(0, 255)
-                val r = base * (0.28f + 0.62f * phase)
-                canvas.drawCircle(cx, cy, r, paint)
-            }
+            paint.strokeWidth = base * 0.14f
+            paint.alpha = 230
+            val sweep = 78f
+            val start = (t * 360f) % 360f
+            canvas.drawArc(
+                cx - base * 0.62f,
+                cy - base * 0.62f,
+                cx + base * 0.62f,
+                cy + base * 0.62f,
+                start,
+                sweep,
+                false,
+                paint,
+            )
             paint.alpha = 255
             paint.style = Paint.Style.FILL
-        } else {
-            // 录音中：圆随音量呼吸，外圈光晕跟着音量张开。
-            val pulse = 0.34f + 0.42f * smoothedLevel
-            paint.alpha = 70
-            canvas.drawCircle(cx, cy, base * (0.42f + 0.5f * smoothedLevel), paint)
+        } else if (smoothedLevel < 0.04f && level < 0.04f) {
+            // 没听到声音：静止，不假装在抖。
+            paint.alpha = 200
+            canvas.drawCircle(cx, cy, base * 0.26f, paint)
             paint.alpha = 255
-            canvas.drawCircle(cx, cy, base * pulse, paint)
+        } else {
+            // 录音中：涟漪半径和透明度跟着音量走。
+            val amp = smoothedLevel.coerceIn(0f, 1f)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = base * 0.08f
+            for (i in 0 until 2) {
+                val phase = ((t * (0.9f + amp)) + i * 0.5f) % 1f
+                paint.alpha = ((1f - phase) * amp * 220f).toInt().coerceIn(0, 255)
+                val r = base * (0.22f + phase * (0.28f + 0.46f * amp))
+                canvas.drawCircle(cx, cy, r, paint)
+            }
+            paint.style = Paint.Style.FILL
+            paint.alpha = 255
+            canvas.drawCircle(cx, cy, base * (0.22f + 0.28f * amp), paint)
         }
         if (visibility == VISIBLE) {
             postInvalidateOnAnimation()
