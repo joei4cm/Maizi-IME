@@ -8,27 +8,19 @@
 
 中文界面显示「麦子输入法」，其他语言显示「MZ IME」。安装包 ID 是 `mz.ime`。
 
+**中文** · [English](README_EN.md)
+
 [![Latest Release](https://img.shields.io/github/v/release/joei4cm/Maizi-IME?label=Release)](https://github.com/joei4cm/Maizi-IME/releases/latest)
 [![License](https://img.shields.io/badge/License-LGPL--2.1--or--later-blue.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-23%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions)
 [![Fork](https://img.shields.io/badge/Fork-izilooong%2FTapFeet-orange)](https://github.com/izilooong/TapFeet)
 
-[下载 APK](https://github.com/joei4cm/Maizi-IME/releases/latest) · [用户手册](docs/USER_MANUAL.md) · [更新内容](docs/更新内容.txt) · [English](#english)
+[下载 APK](https://github.com/joei4cm/Maizi-IME/releases/latest) · [用户手册](docs/USER_MANUAL.md) · [更新内容](docs/更新内容.txt)
 
 </div>
 
 > **本仓库是 [`izilooong/TapFeet`](https://github.com/izilooong/TapFeet)（大脚输入法）的 fork。**  
 > 大脚输入法基于 [`fcitx5-android`](https://github.com/fcitx5-android/fcitx5-android) 二次开发。麦子输入法在此基础上继续做触摸键盘、中州韵方案、本地语音和日常输入体验。
-
----
-
-## English
-
-**Maizi-IME** is an Android Chinese IME. One APK serves both hardware-keyboard phones (Q25, Titan, BlackBerry KEY) and ordinary touch phones (26-key or T9).
-
-This repository is a **fork of [izilooong/TapFeet](https://github.com/izilooong/TapFeet)**. Relative to that upstream, this fork adds a universal touch layout, built-in Rime with optional Ice / Frost / Mint packs, and on-device voice engines including streaming X-ASR and TinyASR live partials.
-
-Download the latest APK from [GitHub Releases](https://github.com/joei4cm/Maizi-IME/releases/latest). The package id is `mz.ime`. Builds signed as `tapfeet.ime` cannot be upgraded in place.
 
 ---
 
@@ -42,7 +34,7 @@ Download the latest APK from [GitHub Releases](https://github.com/joei4cm/Maizi-
 | **屏幕键盘** | 26 键点偏会记下邻键；整串拼不成拼音时改打备选。九键把 `2`–`9` 数字串解成拼音。 |
 | **中州韵方案** | 主包装进朙月拼音。雾凇、白霜、薄荷可在设置里下载。方案和词库没变时，启动跳过整库重新部署。 |
 | **本地语音** | 默认流式 X-ASR，可中英混说并边说边出字。另可选 TinyASR、SenseVoice、Qwen3。上游目前提供 SenseVoice 按需下载。 |
-| **TinyASR 边说边出字** | 选 TinyASR 后按语言包流式预览；自动检测时先按系统语言出字，听清后再换模型重认。 |
+| **TinyASR 边说边出字** | 选 TinyASR 后，按当前语言包把识别结果流式写进输入框。自动检测时先按系统语言出字；听清是另一种语言后换模型，把已经说过的话重认一遍。停顿后的纠错只替换改动的字。 |
 | **加载期间不漏键** | 拼音还没就绪时屏幕键盘先锁住，顶栏显示「拼音加载中」，避免中州韵部署期间按键漏成英文字母。 |
 
 实体键盘上的巨硬选字、飞字手势、Alt 锁定，来自大脚输入法，这个 fork 继续保留。
@@ -170,11 +162,11 @@ Titan 2 Elite 打拼音且候选还在时，左 Shift 和左 Alt 是选词键，
 | 引擎 | 体积 | 说明 |
 | --- | --- | --- |
 | 流式 X-ASR（默认） | 约 128 MB | 中英文可以混说；说话时预览跟着往前走 |
-| TinyASR | 每份约 36 MB | 按所选语言下载；选中后自己做边说边出字 |
+| TinyASR | 每份约 36 MB | 按所选语言下载；选中后自己做边说边出字，不必再下流式 X-ASR |
 | SenseVoice-Small | 约 230 MB | 中英日韩粤；流式预览之后，结束时再校正一遍 |
 | Qwen3-ASR 0.6B | 约 940 MB | 更准、语种更多；流式预览之后，结束时再校正一遍 |
 
-TinyASR 默认识别语言是自动检测：先按系统语言边说边出字，听清是另一种语言后再换模型，把已经说过的话重认一遍。也可以指定简体中文、繁体中文、英语、日语和法语、德语等语言。
+**TinyASR 边说边出字。** 选中 TinyASR 后，说话过程中输入框里的预览跟着往前走。一次只认一种语言。默认识别语言是自动检测：先按系统语言流式出字，听清是另一种语言后再换对应模型，把已经说过的话重认一遍；这句话太短或听不清时，一直按系统语言识别。也可以指定简体中文、繁体中文、粤语、英语、日语、韩语和法语、德语等语言。换一种语言会下载那一份模型包。另需一份约 2 MB 的静音检测模型；语言选自动检测时，再下一份约 4 MB 的语种模型。说话停顿后如果前面的词被改掉，只替换改动的那几个字。
 
 物理键盘用 `Sym + R`（黑莓用 `右Shift + R`）开始或结束。触摸键盘点顶栏麦克风。开始后顶栏出现音浪：没声音时静止，有声音时按音量抖动。默认停说数秒后自动结束。
 
