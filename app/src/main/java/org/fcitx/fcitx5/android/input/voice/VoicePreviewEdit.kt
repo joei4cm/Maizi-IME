@@ -7,8 +7,9 @@ package org.fcitx.fcitx5.android.input.voice
 import android.view.inputmethod.InputConnection
 
 /**
- * 听写预览的改法。后面的识别改了前面的词时，只替换改动的那一段，
- * 不把整句重新 setComposingText。有的输入框会把整句替换画成先再写入一遍、再删掉旧句。
+ * 听写预览的改法。整段预览留在 composing 里，每次换成最新的一句。
+ * 追加时不要先结束 composing：有的输入框随后不接受 setComposingRegion，
+ * 下一句只会换掉尾巴，前面已经定稿的字会留下来。
  */
 object VoicePreviewEdit {
 
@@ -35,86 +36,51 @@ object VoicePreviewEdit {
     }
 
     fun apply(ic: InputConnection, base: Int, old: String, new: String) {
-        val change = span(old, new) ?: return
-        val kept = change.start > 0 || change.end < old.length
-        if (!kept || base < 0) {
-            ic.setComposingText(new, 1)
-            return
-        }
+        if (old == new) return
         ic.beginBatchEdit()
         try {
-            val from = base + change.start
-            val to = base + change.end
-            // 空区间在有的输入框里不算 composing。先把光标放到插入点，再写入新增的字。
-            val narrowed = if (from == to) {
-                ic.finishComposingText() && ic.setSelection(from, from)
-            } else {
-                ic.setComposingRegion(from, to)
-            }
-            if (!narrowed) {
-                ic.setComposingText(new, 1)
-                return
-            }
-            ic.setComposingText(change.replacement, 1)
+            // 整段预览一直留在 composing 里，下一次直接换成新句。
+            // 追加时如果先 finishComposingText，有的输入框不再接受 setComposingRegion，
+            // 后一次整句写入只会换掉尾巴，前面已经定稿的字会留下来，看起来像说了两遍。
+            if (base >= 0) ic.setComposingRegion(base, base + old.length)
+            ic.setComposingText(new, 1)
             if (previewEquals(ic, base, new) == false) {
-                rewritePreview(ic, base, old, change.replacement, new)
+                rewritePreview(ic, base, new)
             }
-            ic.setComposingRegion(base, base + new.length)
-            ic.setSelection(base + new.length, base + new.length)
         } finally {
             ic.endBatchEdit()
         }
     }
 
-    /** 读得到输入框时，确认预览已经是 [expected]。读不到就返回 null，不据此重写。 */
+    /** 读得到输入框时，确认光标前的预览已经是 [expected]。读不到就返回 null，不据此重写。 */
     private fun previewEquals(ic: InputConnection, base: Int, expected: String): Boolean? {
-        val text = fieldText(ic, base, expected.length) ?: return null
-        if (base + expected.length > text.length) return false
-        return text.regionMatches(base, expected, 0, expected.length)
+        val before = ic.getTextBeforeCursor(MAX_FIELD, 0)?.toString() ?: return null
+        if (base < 0 || before.length != base + expected.length) return false
+        return before.regionMatches(base, expected, 0, expected.length)
     }
 
     /**
-     * 输入框没按区间替换时，预览位置上可能只剩替换词，或还是旧句。
-     * 按实际留下的那段换回完整新句。
+     * 输入框把新句插在旧预览后面，或只换掉了 composing 里的尾巴时，
+     * 删掉从预览起点到光标的那段，再写入完整新句。
      */
-    private fun rewritePreview(
-        ic: InputConnection,
-        base: Int,
-        old: String,
-        replacement: String,
-        new: String,
-    ) {
-        val text = fieldText(ic, base, maxOf(old.length, new.length, replacement.length)) ?: run {
+    private fun rewritePreview(ic: InputConnection, base: Int, new: String) {
+        val before = ic.getTextBeforeCursor(MAX_FIELD, 0)?.toString() ?: run {
             ic.setComposingText(new, 1)
             return
         }
-        if (base > text.length) {
+        if (base < 0 || base > before.length) {
             ic.setComposingText(new, 1)
             return
         }
-        val rest = text.substring(base)
-        if (rest.startsWith(new)) return
-        val currentLen = when {
-            replacement.isNotEmpty() && rest.startsWith(replacement) -> replacement.length
-            rest.startsWith(old) -> old.length
-            else -> {
-                ic.setComposingText(new, 1)
-                return
-            }
-        }
-        if (!ic.setComposingRegion(base, base + currentLen)) {
-            ic.setComposingText(new, 1)
-            return
-        }
+        // 光标在预览末尾。从预览起点删到光标，原文后缀留在光标后面。
+        val stale = before.length - base
+        ic.finishComposingText()
+        ic.setSelection(before.length, before.length)
+        if (stale > 0) ic.deleteSurroundingText(stale, 0)
         ic.setComposingText(new, 1)
     }
 
-    private fun fieldText(ic: InputConnection, base: Int, previewLen: Int): String? {
-        val want = base + previewLen + 8
-        val before = ic.getTextBeforeCursor(want, 0)?.toString() ?: return null
-        val after = ic.getTextAfterCursor(want, 0)?.toString() ?: return null
-        return before + after
-    }
+    private const val MAX_FIELD = 10000
 
     private fun backUpSurrogate(old: String, new: String, prefix: Int): Int {
         var at = prefix
