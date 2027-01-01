@@ -7,8 +7,8 @@ package org.fcitx.fcitx5.android.data.voice
 import java.util.Locale
 
 /**
- * TinyASR 自己不猜语言。自动检测时，先用 tinylid 听几秒，再把检出的代码交给识别。
- * 短窗口经常判错，所以按已听到的语音长度提高把握门槛；说完仍不够稳时改用系统语言。
+ * TinyASR 自己不猜语言。自动检测时，识别先按系统语言出字，tinylid 听清后再决定要不要换语言重认。
+ * 短窗口经常判错，所以按已听到的语音长度提高把握门槛；说完仍不够稳时继续用系统语言。
  */
 object VoiceTinyAsrLid {
 
@@ -55,6 +55,11 @@ object VoiceTinyAsrLid {
             .filter { it != VoiceTinyAsrLang.Auto && it.code != first }
             .map { it.code }
         return (listOf(first) + rest).joinToString(",")
+    }
+
+    /** 检出的语言和正在出字的语言不同时，才换会话并把已经说过的声音重认一遍。 */
+    fun needsNewSession(current: VoiceTinyAsrLang, detected: VoiceTinyAsrLang): Boolean {
+        return current.code != detected.code
     }
 
     fun languageOf(code: String, locale: Locale = Locale.getDefault()): VoiceTinyAsrLang {

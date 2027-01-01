@@ -43,6 +43,13 @@ class VoiceTinyAsrLidTest {
     }
 
     @Test
+    fun sameLanguageKeepsTheLiveSession() {
+        assertFalse(VoiceTinyAsrLid.needsNewSession(VoiceTinyAsrLang.ZhHans, VoiceTinyAsrLang.ZhHans))
+        assertTrue(VoiceTinyAsrLid.needsNewSession(VoiceTinyAsrLang.ZhHans, VoiceTinyAsrLang.En))
+        assertTrue(VoiceTinyAsrLid.needsNewSession(VoiceTinyAsrLang.ZhHans, VoiceTinyAsrLang.ZhHant))
+    }
+
+    @Test
     fun detectedCodeMapsToTheRecognitionLanguage() {
         assertEquals(VoiceTinyAsrLang.Ja, VoiceTinyAsrLid.languageOf("ja", Locale.CHINA))
         assertEquals(VoiceTinyAsrLang.ZhHant, VoiceTinyAsrLid.languageOf("zh", Locale.TAIWAN))
