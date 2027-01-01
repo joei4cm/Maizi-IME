@@ -71,7 +71,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
                         syncChinesePinyinEngine(
                             value,
                             forceActivate = userInitiated,
-                            forceDeploy = userInitiated,
                         )
                     }
                 },
@@ -90,7 +89,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         syncChinesePinyinEngine(
             value,
             forceActivate = userInitiated,
-            forceDeploy = userInitiated,
         )
     }
 
@@ -490,6 +488,9 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         override fun nativeStartup() {
             DataManager.sync()
             QuickPhraseManager.syncPinyinAlias()
+            org.fcitx.fcitx5.android.data.rime.RimeStartup.prepare(
+                AppPrefs.getInstance().hardwareKeyboard.pinyinEngine.getValue(),
+            )
             val locale = Locales.fcitxLocale
             val dataDir = DataManager.dataDir.absolutePath
             val plugins = DataManager.getLoadedPlugins()

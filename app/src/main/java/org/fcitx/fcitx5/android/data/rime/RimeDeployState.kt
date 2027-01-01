@@ -27,11 +27,10 @@ object RimeDeployState {
     }
 
     fun isCurrent(schemaId: String): Boolean {
+        if (!workspaceReady(schemaId)) return false
         val fp = fingerprint(schemaId)
         if (memory == fp) return true
-        val f = markerFile()
-        if (!f.isFile) return false
-        val disk = f.readText().trim()
+        val disk = readMarker() ?: return false
         if (disk == fp) {
             memory = fp
             return true
@@ -39,18 +38,43 @@ object RimeDeployState {
         return false
     }
 
+    fun workspaceReady(schemaId: String): Boolean =
+        File(RimePaths.userDir(), "build/$schemaId.schema.yaml").isFile
+
     fun mark(schemaId: String) {
         val fp = fingerprint(schemaId)
         memory = fp
-        RimePaths.userDir().mkdirs()
         markerFile().writeText(fp)
+        legacyMarkerFile().delete()
     }
 
     /** 包文件被替换或清空后调用，强制下次 sync 重新 Deploy。 */
     fun invalidate() {
         memory = null
         markerFile().delete()
+        legacyMarkerFile().delete()
     }
 
-    private fun markerFile(): File = File(RimePaths.userDir(), MARKER)
+    /** 旧标记在 `data/rime/` 里，挪走以免目录修改时间触发重新维护。 */
+    fun migrateLegacyMarker() {
+        val legacy = legacyMarkerFile()
+        if (!legacy.isFile) return
+        val current = markerFile()
+        if (!current.isFile) {
+            current.writeText(legacy.readText())
+        }
+        legacy.delete()
+    }
+
+    private fun readMarker(): String? {
+        val current = markerFile()
+        if (current.isFile) return current.readText().trim()
+        val legacy = legacyMarkerFile()
+        if (!legacy.isFile) return null
+        return legacy.readText().trim()
+    }
+
+    private fun markerFile(): File = File(RimePaths.metaDir(), MARKER)
+
+    private fun legacyMarkerFile(): File = File(RimePaths.userDir(), MARKER)
 }

@@ -91,7 +91,7 @@ object RimeFrostManager {
     fun clearInstallMarker() {
         val active = RimePackStore.readActive()
         if (active?.first == PACK_ID) {
-            RimePackStore.activeMarkerFile().delete()
+            RimePackStore.clearActiveMarker()
         }
         refreshState()
     }
@@ -127,7 +127,7 @@ object RimeFrostManager {
         downloadJob = null
         RimePackStore.deletePackCache(PACK_ID)
         if (RimePackStore.readActive()?.first == PACK_ID) {
-            RimePackStore.activeMarkerFile().delete()
+            RimePackStore.clearActiveMarker()
         }
         mutableState.value = State.NotDownloaded
     }

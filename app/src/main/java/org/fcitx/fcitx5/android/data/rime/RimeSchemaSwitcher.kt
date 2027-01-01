@@ -19,12 +19,22 @@ object RimeSchemaSwitcher {
     const val RIME_FROST = "rime_frost"
     const val RIME_MINT = "rime_mint"
 
-    fun apply(schemaId: String) {
+    /** @return true 若方案文件内容有变化。内容没变时不改修改时间，避免下次启动重新维护。 */
+    fun apply(schemaId: String): Boolean {
         val dir = RimePaths.userDir()
         dir.mkdirs()
         val custom = File(dir, "default.custom.yaml")
-        custom.writeText(customYaml(schemaId), Charsets.UTF_8)
-        Timber.i("rime schema switch -> %s (%s)", schemaId, custom.absolutePath)
+        val changed = writeIfChanged(custom, customYaml(schemaId))
+        if (changed) {
+            Timber.i("rime schema switch -> %s (%s)", schemaId, custom.absolutePath)
+        }
+        return changed
+    }
+
+    fun writeIfChanged(file: File, text: String): Boolean {
+        if (file.isFile && file.readText(Charsets.UTF_8) == text) return false
+        file.writeText(text, Charsets.UTF_8)
+        return true
     }
 
     fun customYaml(schemaId: String): String = """
@@ -51,5 +61,14 @@ object RimeSchemaSwitcher {
     suspend fun deploy(api: FcitxAPI) {
         api.setAddonSubConfig("rime", "deploy")
         Timber.i("rime deploy requested via setAddonSubConfig")
+    }
+
+    /**
+     * 重启 Rime 并做快速检查。方案或词库文件已经更新时，快速检查会重新编译改过的部分。
+     * 全量 Deploy 会重编全部配置，只留给用户手动部署。
+     */
+    suspend fun reload(api: FcitxAPI) {
+        api.setAddonSubConfig("rime", "reload")
+        Timber.i("rime reload requested via setAddonSubConfig")
     }
 }

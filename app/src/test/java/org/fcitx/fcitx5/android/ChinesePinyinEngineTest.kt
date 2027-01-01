@@ -8,6 +8,7 @@ package org.fcitx.fcitx5.android
 import org.fcitx.fcitx5.android.core.ChinesePinyinEngine
 import org.fcitx.fcitx5.android.input.keyboard.PinyinEngineKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,6 +98,14 @@ class ChinesePinyinEngineTest {
         assertEquals("pinyin", ChinesePinyinEngine.nextInCycle(cycle, "keyboard-us"))
         assertEquals("pinyin", ChinesePinyinEngine.nextInCycle(cycle, "shuangpin"))
         assertNull(ChinesePinyinEngine.nextInCycle(emptyList(), "pinyin"))
+    }
+
+    @Test
+    fun reloadRunningRimeOnlyWhenSchemaOrPackChanged() {
+        assertTrue(ChinesePinyinEngine.needsRimeReload(yamlChanged = true, packReplaced = false, rimeWasRunning = true))
+        assertTrue(ChinesePinyinEngine.needsRimeReload(yamlChanged = false, packReplaced = true, rimeWasRunning = true))
+        assertFalse(ChinesePinyinEngine.needsRimeReload(yamlChanged = false, packReplaced = false, rimeWasRunning = true))
+        assertFalse(ChinesePinyinEngine.needsRimeReload(yamlChanged = true, packReplaced = true, rimeWasRunning = false))
     }
 
     @Test

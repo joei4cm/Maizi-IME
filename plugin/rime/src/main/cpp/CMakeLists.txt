@@ -54,6 +54,22 @@ if(RIME_MAINTENANCE_PATCH_NEEDED EQUAL 0)
             COMMAND_ERROR_IS_FATAL ANY
     )
 endif()
+# Schema switches only need a quick maintenance pass. Full deploy rebuilds every config.
+set(RIME_RELOAD_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/../../../patches/reload-quick.patch")
+execute_process(
+        COMMAND git apply --check "${RIME_RELOAD_PATCH}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-rime"
+        RESULT_VARIABLE RIME_RELOAD_PATCH_NEEDED
+        OUTPUT_QUIET
+        ERROR_QUIET
+)
+if(RIME_RELOAD_PATCH_NEEDED EQUAL 0)
+    execute_process(
+            COMMAND git apply "${RIME_RELOAD_PATCH}"
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-rime"
+            COMMAND_ERROR_IS_FATAL ANY
+    )
+endif()
 add_subdirectory(fcitx5-rime)
 
 install(FILES

@@ -1,0 +1,39 @@
+diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
+--- a/src/rimeengine.cpp
++++ b/src/rimeengine.cpp
+@@ -322,6 +322,8 @@ void RimeEngine::setSubConfig(const std::string &path,
+                               const RawConfig & /*unused*/) {
+     if (path == "deploy") {
+         deploy();
++    } else if (path == "reload") {
++        reload();
+     } else if (path == "sync") {
+         sync(/*userTriggered=*/true);
+     }
+@@ -636,6 +638,14 @@ void RimeEngine::deploy() {
+     allowNotification();
+     rimeStart(true);
+ }
+ 
++void RimeEngine::reload() {
++    RIME_DEBUG() << "Rime Reload";
++    releaseAllSession(true);
++    api_->finalize();
++    allowNotification();
++    rimeStart(false);
++}
++
+ void RimeEngine::sync(bool userTriggered) {
+     RIME_DEBUG() << "Rime Sync user data";
+     releaseAllSession(true);
+diff --git a/src/rimeengine.h b/src/rimeengine.h
+--- a/src/rimeengine.h
++++ b/src/rimeengine.h
+@@ -173,6 +173,7 @@ private:
+                                         const char *messageValue);
+ 
+     void deploy();
++    void reload();
+     void sync(bool userTriggered);
+     void updateSchemaMenu();
+     void updateActionsForSchema(const std::string &schema);
