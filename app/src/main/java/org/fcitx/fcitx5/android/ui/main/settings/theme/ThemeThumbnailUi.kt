@@ -119,7 +119,7 @@ class ThemeThumbnailUi(override val ctx: Context) : Ui {
         addView(title, LinearLayout.LayoutParams(matchParent, wrapContent))
     }
 
-    fun setTheme(theme: Theme) {
+    fun setTheme(theme: Theme, titleText: String = theme.displayName(ctx)) {
         preview.foreground = rippleDrawable(theme.keyPressHighlightColor)
         bkg.imageDrawable = theme.backgroundDrawable()
         bar.backgroundColor = theme.barColor
@@ -132,7 +132,7 @@ class ThemeThumbnailUi(override val ctx: Context) : Ui {
             shape = GradientDrawable.OVAL
             setColor(theme.accentKeyBackgroundColor)
         }
-        title.text = theme.displayName(ctx)
+        title.text = titleText
         val foregroundTint = ColorStateList.valueOf(theme.altKeyTextColor)
         editButton.apply {
             visibility = if (theme is Theme.Custom) View.VISIBLE else View.GONE

@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.ui.main.settings.theme
 
@@ -8,91 +8,58 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import org.fcitx.fcitx5.android.data.theme.Theme
 import splitties.views.dsl.core.Ui
-import kotlin.math.sign
+
+/** One card in the theme grid. Follow-system cards carry both sides of a pair. */
+data class ThemeChoice(
+    val id: String,
+    val preview: Theme,
+    val title: String,
+    val light: Theme? = null,
+    val dark: Theme? = null,
+) {
+    val editable: Theme.Custom?
+        get() = preview as? Theme.Custom
+}
 
 abstract class ThemeListAdapter : RecyclerView.Adapter<ThemeListAdapter.ViewHolder>() {
     class ViewHolder(val ui: Ui) : RecyclerView.ViewHolder(ui.root)
 
-    val entries = mutableListOf<Theme>()
+    val entries = mutableListOf<ThemeChoice>()
 
-    private var activeIndex = -1
-    private var lightIndex = -1
-    private var darkIndex = -1
+    private var selectedIds = emptySet<String>()
 
-    private fun entryAt(position: Int) = entries.getOrNull(position - OFFSET)
-
-    private fun positionOf(theme: Theme? = null): Int {
-        if (theme == null) return -1
-        return entries.indexOfFirst { it.name == theme.name } + OFFSET
-    }
-
-    fun setThemes(themes: List<Theme>) {
+    fun setChoices(choices: List<ThemeChoice>) {
         entries.clear()
-        entries.addAll(themes)
-        notifyItemRangeInserted(OFFSET, themes.size)
+        entries.addAll(choices)
+        notifyDataSetChanged()
     }
 
-    fun setSelectedThemes(active: Theme, light: Theme? = null, dark: Theme? = null) {
-        val oldActive = entryAt(activeIndex)
-        if (oldActive != active) {
-            notifyItemChanged(activeIndex)
-            activeIndex = positionOf(active)
-            notifyItemChanged(activeIndex)
-        }
-        val oldLight = entryAt(lightIndex)
-        if (oldLight != light) {
-            notifyItemChanged(lightIndex)
-            lightIndex = positionOf(light)
-            if (lightIndex >= OFFSET) {
-                notifyItemChanged(lightIndex)
-            }
-        }
-        val oldDark = entryAt(darkIndex)
-        if (oldDark != dark) {
-            notifyItemChanged(darkIndex)
-            darkIndex = positionOf(dark)
-            if (darkIndex >= OFFSET) {
-                notifyItemChanged(darkIndex)
-            }
-        }
+    fun setSelectedIds(ids: Set<String>) {
+        if (selectedIds == ids) return
+        selectedIds = ids
+        notifyDataSetChanged()
     }
 
-    private fun prependOffset(index: Int): Int {
-        return if (index == -1) 0 else 1
-    }
-
-    fun prependTheme(it: Theme) {
-        entries.add(0, it)
-        activeIndex += prependOffset(activeIndex)
-        lightIndex += prependOffset(lightIndex)
-        darkIndex += prependOffset(darkIndex)
+    fun prependChoice(choice: ThemeChoice) {
+        entries.add(0, choice)
         notifyItemInserted(OFFSET)
     }
 
-    private fun removedOffset(removedIndex: Int, index: Int): Int {
-        return if (index == -1) 0 else (removedIndex - OFFSET - index).sign
-    }
-
-    fun removeTheme(name: String) {
-        val index = entries.indexOfFirst { it.name == name }
+    fun removeChoice(id: String) {
+        val index = entries.indexOfFirst { it.id == id || it.preview.name == id }
+        if (index < 0) return
         entries.removeAt(index)
         notifyItemRemoved(index + OFFSET)
-        activeIndex += removedOffset(index, activeIndex)
-        lightIndex += removedOffset(index, lightIndex)
-        darkIndex += removedOffset(index, darkIndex)
     }
 
-    private fun replaceIndex(replacedIndex: Int, index: Int): Int {
-        return if (replacedIndex + OFFSET == index) OFFSET else index
-    }
-
-    fun replaceTheme(theme: Theme) {
-        val index = entries.indexOfFirst { it.name == theme.name }
+    fun replaceChoice(choice: ThemeChoice) {
+        val index = entries.indexOfFirst { it.preview.name == choice.preview.name }
+        if (index < 0) {
+            prependChoice(choice)
+            return
+        }
         entries.removeAt(index)
-        entries.add(0, theme)
-        activeIndex = replaceIndex(index, activeIndex)
-        lightIndex = replaceIndex(index, lightIndex)
-        darkIndex = replaceIndex(index, darkIndex)
+        entries.add(0, choice)
         notifyItemMoved(index + OFFSET, OFFSET)
         notifyItemChanged(OFFSET)
     }
@@ -110,18 +77,15 @@ abstract class ThemeListAdapter : RecyclerView.Adapter<ThemeListAdapter.ViewHold
         when (val it = getItemViewType(position)) {
             ADD_THEME -> holder.ui.root.setOnClickListener { onAddNewTheme() }
             THEME -> (holder.ui as ThemeThumbnailUi).apply {
-                val theme = entryAt(position)!!
-                setTheme(theme)
+                val choice = entries[position - OFFSET]
+                val theme = choice.preview
+                setTheme(theme, choice.title)
                 setChecked(
-                    when (position) {
-                        darkIndex -> ThemeThumbnailUi.State.DarkMode
-                        lightIndex -> ThemeThumbnailUi.State.LightMode
-                        activeIndex -> ThemeThumbnailUi.State.Selected
-                        else -> ThemeThumbnailUi.State.Normal
-                    }
+                    if (choice.id in selectedIds) ThemeThumbnailUi.State.Selected
+                    else ThemeThumbnailUi.State.Normal
                 )
                 root.setOnClickListener {
-                    onSelectTheme(theme)
+                    onSelectTheme(choice)
                 }
                 root.setOnLongClickListener {
                     if (theme is Theme.Custom) {
@@ -146,7 +110,7 @@ abstract class ThemeListAdapter : RecyclerView.Adapter<ThemeListAdapter.ViewHold
 
     abstract fun onAddNewTheme()
 
-    abstract fun onSelectTheme(theme: Theme)
+    abstract fun onSelectTheme(choice: ThemeChoice)
 
     abstract fun onEditTheme(theme: Theme.Custom)
 

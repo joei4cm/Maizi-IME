@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.ThemeFamilies
 import org.fcitx.fcitx5.android.data.theme.ThemeFilesManager
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemeMonet
@@ -69,7 +70,9 @@ class ThemeListFragment : Fragment() {
             when (result) {
                 is CustomThemeActivity.BackgroundResult.Created -> {
                     val theme = result.theme
-                    themeListAdapter.prependTheme(theme)
+                    themeListAdapter.prependChoice(
+                        ThemeChoice(theme.name, theme, theme.displayName(requireContext()))
+                    )
                     ThemeManager.saveTheme(theme)
                     if (!followSystemDayNightTheme) {
                         ThemeManager.setNormalModeTheme(theme)
@@ -77,12 +80,14 @@ class ThemeListFragment : Fragment() {
                 }
                 is CustomThemeActivity.BackgroundResult.Deleted -> {
                     val name = result.name
-                    themeListAdapter.removeTheme(name)
+                    themeListAdapter.removeChoice(name)
                     ThemeManager.deleteTheme(name)
                 }
                 is CustomThemeActivity.BackgroundResult.Updated -> {
                     val theme = result.theme
-                    themeListAdapter.replaceTheme(theme)
+                    themeListAdapter.replaceChoice(
+                        ThemeChoice(theme.name, theme, theme.displayName(requireContext()))
+                    )
                     ThemeManager.saveTheme(theme)
                 }
             }
@@ -105,10 +110,11 @@ class ThemeListFragment : Fragment() {
                             ThemeFilesManager.importTheme(inputStream).getOrThrow()
                         }
                         ThemeManager.refreshThemes()
+                        val choice = ThemeChoice(theme.name, theme, theme.displayName(ctx))
                         if (newCreated) {
-                            themeListAdapter.prependTheme(theme)
+                            themeListAdapter.prependChoice(choice)
                         } else {
-                            themeListAdapter.replaceTheme(theme)
+                            themeListAdapter.replaceChoice(choice)
                         }
                         if (migrated) {
                             ctx.toast(R.string.theme_migrated)
@@ -144,12 +150,12 @@ class ThemeListFragment : Fragment() {
     ): View {
         themeListAdapter = object : ThemeListAdapter() {
             override fun onAddNewTheme() = addTheme()
-            override fun onSelectTheme(theme: Theme) = selectTheme(theme)
+            override fun onSelectTheme(choice: ThemeChoice) = selectTheme(choice)
             override fun onEditTheme(theme: Theme.Custom) = editTheme(theme)
             override fun onExportTheme(theme: Theme.Custom) = exportTheme(theme)
         }
         ThemeManager.refreshThemes()
-        themeListAdapter.setThemes(ThemeManager.getAllThemes())
+        reloadChoices()
         updateSelectedThemes()
         ThemeManager.addOnChangedListener(onThemeChangeListener)
 
@@ -169,6 +175,7 @@ class ThemeListFragment : Fragment() {
                     ThemeManager.prefs.lightModeTheme.setValue(ThemeMonet.getLight())
                     ThemeManager.prefs.darkModeTheme.setValue(ThemeMonet.getDark())
                 }
+                reloadChoices()
                 updateSelectedThemes()
             }
         }
@@ -224,19 +231,66 @@ class ThemeListFragment : Fragment() {
             followSystemSwitch.isChecked != followSystemDayNightTheme
         ) {
             followSystemSwitch.isChecked = followSystemDayNightTheme
+            reloadChoices()
             updateSelectedThemes()
         }
     }
 
+    private fun reloadChoices() {
+        if (!::themeListAdapter.isInitialized) return
+        themeListAdapter.setChoices(buildChoices())
+    }
+
+    private fun buildChoices(): List<ThemeChoice> {
+        val ctx = requireContext()
+        val all = ThemeManager.getAllThemes()
+        if (!followSystemDayNightTheme) {
+            return all.map { theme ->
+                ThemeChoice(theme.name, theme, theme.displayName(ctx))
+            }
+        }
+        val dark = ThemeManager.activeTheme.isDark
+        val byName = all.associateBy { it.name }
+        val choices = mutableListOf<ThemeChoice>()
+        for (pair in ThemeFamilies.paired) {
+            val light = byName[pair.light] ?: continue
+            val night = byName[pair.dark] ?: continue
+            choices += ThemeChoice(
+                id = pair.id,
+                preview = if (dark) night else light,
+                title = themeFamilyName(ctx, pair.id),
+                light = light,
+                dark = night,
+            )
+        }
+        all.filter { theme ->
+            theme is Theme.Custom || ThemeFamilies.pairingOf(theme.name) == null
+        }.forEach { theme ->
+            choices += ThemeChoice(theme.name, theme, theme.displayName(ctx))
+        }
+        return choices
+    }
+
     private fun updateSelectedThemes(activeTheme: Theme? = null) {
         val active = activeTheme ?: ThemeManager.activeTheme
-        var light: Theme? = null
-        var dark: Theme? = null
+        val selected = mutableSetOf<String>()
         if (followSystemDayNightTheme) {
-            light = ThemeManager.prefs.lightModeTheme.getValue()
-            dark = ThemeManager.prefs.darkModeTheme.getValue()
+            val light = ThemeManager.prefs.lightModeTheme.getValue()
+            val dark = ThemeManager.prefs.darkModeTheme.getValue()
+            val matched = ThemeFamilies.matchingPair(light.name, dark.name)
+            if (matched != null) {
+                selected += matched.id
+            } else {
+                ThemeFamilies.pairingOf(light.name)?.let { selected += it.id }
+                ThemeFamilies.pairingOf(dark.name)?.let { selected += it.id }
+                if (ThemeFamilies.pairingOf(light.name) == null) selected += light.name
+                if (ThemeFamilies.pairingOf(dark.name) == null) selected += dark.name
+            }
+            reloadChoices()
+        } else {
+            selected += active.name
         }
-        themeListAdapter.setSelectedThemes(active, light, dark)
+        themeListAdapter.setSelectedIds(selected)
     }
 
     private fun addTheme() {
@@ -270,7 +324,9 @@ class ThemeListFragment : Fragment() {
                             override fun onClick(theme: Theme.Builtin) {
                                 val newTheme =
                                     theme.deriveCustomNoBackground(UUID.randomUUID().toString())
-                                themeListAdapter.prependTheme(newTheme)
+                                themeListAdapter.prependChoice(
+                                    ThemeChoice(newTheme.name, newTheme, newTheme.displayName(ctx))
+                                )
                                 ThemeManager.saveTheme(newTheme)
                                 dialog.dismiss()
                             }
@@ -282,25 +338,27 @@ class ThemeListFragment : Fragment() {
             .show()
     }
 
-    private fun selectTheme(theme: Theme) {
+    private fun selectTheme(choice: ThemeChoice) {
         if (followSystemDayNightTheme) {
-            // One-tap: Monet sets both day/night from the system palette; otherwise assign by
-            // isDark. Turn Follow system off first to pin a single theme.
-            if (theme is Theme.Monet) {
-                ThemeManager.prefs.lightModeTheme.setValue(ThemeMonet.getLight())
-                ThemeManager.prefs.darkModeTheme.setValue(ThemeMonet.getDark())
-                requireContext().toast(R.string.theme_applied_system_colors)
-            } else if (theme.isDark) {
-                ThemeManager.prefs.darkModeTheme.setValue(theme)
-                requireContext().toast(R.string.set_as_dark_mode_theme)
+            val light = choice.light
+            val dark = choice.dark
+            if (light != null && dark != null) {
+                ThemeManager.prefs.lightModeTheme.setValue(light)
+                ThemeManager.prefs.darkModeTheme.setValue(dark)
+                requireContext().toast(
+                    if (choice.id == "system") R.string.theme_applied_system_colors
+                    else R.string.theme_applied_family
+                )
             } else {
-                ThemeManager.prefs.lightModeTheme.setValue(theme)
-                requireContext().toast(R.string.set_as_light_mode_theme)
+                // A single look has no pair: use it for both day and night.
+                ThemeManager.prefs.lightModeTheme.setValue(choice.preview)
+                ThemeManager.prefs.darkModeTheme.setValue(choice.preview)
+                requireContext().toast(R.string.theme_applied_family)
             }
             updateSelectedThemes()
             return
         }
-        ThemeManager.setNormalModeTheme(theme)
+        ThemeManager.setNormalModeTheme(choice.preview)
     }
 
     private fun editTheme(theme: Theme.Custom) {
