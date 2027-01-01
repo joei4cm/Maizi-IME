@@ -119,7 +119,7 @@ A tap near the center of a 26-key still types that key. If the tap lands near a 
 
 Until pinyin is ready, the on-screen keyboard stays locked and the top bar shows 「拼音加载中」. Only the globe key can switch to English then.
 
-Hardware-keyboard phones also show the on-screen keyboard by default. To use physical keys only, tap the keyboard button on the top bar, or set candidate-window display to follow the input device.
+On a hardware-keyboard phone, typing on the physical keys hides the on-screen keys and keeps the horizontal candidate bar at the bottom. Keyboard-surface swipes pick and page that bar. That is the follow-input-device candidate mode; touching the screen brings the on-screen keyboard back.
 
 ### Candidates and appearance
 

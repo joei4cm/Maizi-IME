@@ -241,12 +241,6 @@ class InputView(
         keyboardWindow.onLayoutSwitched = {
             updateKeyboardSize()
             service.requestInsetsUpdate()
-            // 物理键盘模式下，从符号/自定义会话返回主键盘（26 键或 9 键）时收起虚拟键盘。
-            if (physicalKeyboardMode && isInputViewRevealed() &&
-                VirtualLayout.isTextLayout(keyboardWindow.currentLayoutName)) {
-                visibility = View.GONE
-                service.syncFloatingCandidateSurface()
-            }
         }
         windowManager.addEssentialWindow(hiddenKeyboardWindow, createView = true)
         windowManager.registerKeyboardVisibilityWindows(
@@ -505,7 +499,7 @@ class InputView(
     /**
      * Keyboard fly-text support: on-screen rects of the visible candidate-bar items, each paired
      * with the engine selection index (delegates to [HorizontalCandidateComponent.flyCandidateRects]).
-     * Empty when the bar isn't showing — the caller falls back to the floating CandidatesView.
+     * Empty when the bar isn't showing.
      */
     internal fun flyCandidateRects(): List<Pair<Int, Rect>> = horizontalCandidate.flyCandidateRects()
 
@@ -534,13 +528,10 @@ class InputView(
     /**
      * Keyboard fly-text paging: page the candidate bar locally ([HorizontalCandidateComponent.page]
      * handles the bar's local paging for bulk candidate lists, where the engine-level
-     * offsetCandidatePage has nothing to move). Physical-keyboard mode uses the floating
-     * [org.fcitx.fcitx5.android.input.CandidatesView]; paging the (hidden) bar here would swallow
-     * the gesture and leave the window stuck on the same page. Returns false so the caller can
-     * fall through to engine paging.
+     * offsetCandidatePage has nothing to move). The horizontal bar is the candidate surface in
+     * both keyboard modes, so paging always goes through the bar.
      */
     internal fun flyPageCandidates(direction: Int): Boolean {
-        if (physicalKeyboardMode) return false
         if (horizontalCandidate.visibleCandidateCount() <= 0) return false
         horizontalCandidate.page(direction)
         return true
@@ -995,16 +986,6 @@ class InputView(
         // 放在最前，确保无论候选窗是否显示都能触发。
         if (handleHardwareGlobalAction(event)) return true
 
-        // 物理键盘模式下，本 InputView 的水平候选条已隐藏，活跃的候选面是浮动窗口
-        // （CandidatesView）。此处若继续走下方的"选字 / 翻页"分支，会经
-        // selectCandidateAtVisiblePosition() 调用 setCandidatePagingMode(0)（bulk 模式），
-        // 把引擎的候选分页模式从浮动窗口依赖的 paged(1) 切回 bulk(0)。结果浮动窗口再也
-        // 收不到 PagedCandidateEvent：表现为"候选栏永远显示同一组、上下页点击无反应"，
-        // 但底层选字（引擎状态正确）仍然有效。
-        // 物理键盘模式的选字 / 翻页 / 符号键已由浮动窗口处理，这里直接返回，交给浮动窗口，
-        // 避免污染引擎分页模式。
-        if (physicalKeyboardMode) return false
-
         // candidate1 组合键（配置带 modifier）：精确匹配后直接选首选字（优先于符号切换）
         if (HardwareShortcutResolver.matchesCandidate1WithModifier(event)) {
             if (kawaiiBar.isCandidateUiShowing()) {
@@ -1053,6 +1034,18 @@ class InputView(
             )
         }
 
+        val position = HardwareShortcutResolver.resolveShortcutPosition(event, count) ?: return false
+        return selectCandidateAtVisiblePosition(position)
+    }
+
+    /**
+     * 和弦修饰键兼候选键的松手补选。按下时已经挂起，这里按横向候选栏的排列选字。
+     * 没有候选时返回 false，交给符号窗口切换。
+     */
+    internal fun handleChordTapRelease(event: KeyEvent): Boolean {
+        if (!kawaiiBar.isCandidateUiShowing()) return false
+        val count = horizontalCandidate.visibleCandidateCount()
+        if (count <= 0) return false
         val position = HardwareShortcutResolver.resolveShortcutPosition(event, count) ?: return false
         return selectCandidateAtVisiblePosition(position)
     }
@@ -1215,15 +1208,18 @@ class InputView(
 
     /**
      * Whether the IME is currently in PHYSICAL keyboard mode, synced from
-     * [org.fcitx.fcitx5.android.input.InputDeviceManager.isVirtualKeyboard]. In physical mode this
-     * [InputView] is held GONE (the virtual keyboard is hidden), so the symbol window — which
-     * attaches onto the keyboard window — has no visible base unless we reveal it first.
+     * [org.fcitx.fcitx5.android.input.InputDeviceManager.isVirtualKeyboard]. Physical mode keeps
+     * this [InputView] visible so the horizontal candidate bar stays on screen, and hides only
+     * the on-screen keys. The symbol window still attaches onto the keyboard window.
      */
     internal var physicalKeyboardMode = false
         private set
 
     internal fun onKeyboardModeChanged(isVirtualKeyboard: Boolean) {
         physicalKeyboardMode = !isVirtualKeyboard
+        // 打物理键时收起屏幕按键，候选栏继续留在底部。摸屏幕回到屏幕键盘时再展开按键。
+        windowManager.setKeyboardWindowVisible(isVirtualKeyboard)
+        service.requestInsetsUpdate()
     }
 
     /** 触摸机开场：确保键盘窗体不是 HiddenKeyboard（状态栏「隐藏键盘」会留下关灯状态）。 */
@@ -1315,16 +1311,13 @@ class InputView(
      * tap-hold 收尾（符号键松手时调用，见 [HardwareChord.consumeSymbolTap]）：这次轻按还欠一次
      * 符号窗口切换，补上它。
      *
-     * 守卫与按下路径保持一致：虚拟模式沿用 `noActiveInput`（打字中不抢候选栏 / 不打断组字），
-     * 物理模式由调用方按浮动候选窗状态把关（与 `handleHardwareSymKey` 的调用点同款）。
+     * 守卫与按下路径保持一致：候选栏还在显示时不切符号窗口，避免打断组字。
      */
     fun onHardwareSymbolTapReleased(): Boolean {
-        if (!physicalKeyboardMode) {
-            // Candidate total can be stale from previous sessions. Use visible UI state instead.
-            val noActiveInput = preeditEmptyState.isEmpty &&
-                    (!kawaiiBar.isCandidateUiShowing() || horizontalCandidate.visibleCandidateCount() <= 0)
-            if (!noActiveInput) return false
-        }
+        // Candidate total can be stale from previous sessions. Use visible UI state instead.
+        val noActiveInput = preeditEmptyState.isEmpty &&
+                (!kawaiiBar.isCandidateUiShowing() || horizontalCandidate.visibleCandidateCount() <= 0)
+        if (!noActiveInput) return false
         toggleSymbolForKeyPress()
         return true
     }
