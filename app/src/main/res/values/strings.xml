@@ -476,7 +476,7 @@
     <string name="exception_theme_src_image">Unable to save source image of theme background</string>
     <string name="exception_theme_cropped_image">Unable to save cropped image of theme background</string>
     <string name="follow_system_day_night_theme">Follow system colors</string>
-    <string name="follow_system_day_night_theme_summary">Like Gboard: day/night follows the system, and colors use Material You (Monet). Turn off to pin one theme from the grid.</string>
+    <string name="follow_system_day_night_theme_summary">Each theme is one name. Light and dark switch with the system. Turn this off to pin a single look.</string>
     <string name="light_mode_theme">Light mode theme</string>
     <string name="dark_mode_theme">Dark mode theme</string>
     <string name="set_as_light_mode_theme">Set as light mode theme</string>
@@ -484,6 +484,15 @@
     <string name="disable_follow_system_use_theme">Turn off Follow system and use this theme</string>
     <string name="theme_follow_system_pick_title">Follow system is on</string>
     <string name="theme_applied_system_colors">Using system colors for day and night</string>
+    <string name="theme_applied_family">Theme applied for day and night</string>
+    <string name="theme_family_system">System</string>
+    <string name="theme_family_ios">iOS</string>
+    <string name="theme_family_ios_blue">iOS blue</string>
+    <string name="theme_family_ios_paper">iOS paper</string>
+    <string name="theme_family_wechat">WeChat</string>
+    <string name="theme_family_material">Material</string>
+    <string name="theme_family_pixel">Pixel</string>
+    <string name="theme_family_nord">Nord</string>
     <string name="new_theme">New theme</string>
     <string name="theme_name_wechat_light">WeChat light</string>
     <string name="theme_name_wechat_dark">WeChat dark</string>
@@ -498,6 +507,12 @@
     <string name="theme_name_amoled">AMOLED black</string>
     <string name="theme_name_monet_light">System light</string>
     <string name="theme_name_monet_dark">System dark</string>
+    <string name="theme_name_ios_light">iOS light</string>
+    <string name="theme_name_ios_dark">iOS dark</string>
+    <string name="theme_name_ios_blue_light">iOS blue light</string>
+    <string name="theme_name_ios_blue_dark">iOS blue dark</string>
+    <string name="theme_name_ios_paper_light">iOS paper light</string>
+    <string name="theme_name_ios_paper_dark">iOS paper dark</string>
     <string name="skip">Skip</string>
     <string name="horizontal_candidate_growth">Stretch horizontal candidates to fill the remaining width</string>
     <string name="none">None</string>

@@ -24,6 +24,12 @@ object ThemeManager {
     }
 
     val BuiltinThemes = listOf(
+        ThemePreset.IosLight,
+        ThemePreset.IosDark,
+        ThemePreset.IosBlueLight,
+        ThemePreset.IosBlueDark,
+        ThemePreset.IosPaperLight,
+        ThemePreset.IosPaperDark,
         ThemePreset.WeChatLight,
         ThemePreset.WeChatDark,
         ThemePreset.MaterialLight,
