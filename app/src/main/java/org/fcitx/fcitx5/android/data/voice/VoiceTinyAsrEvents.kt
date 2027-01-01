@@ -69,6 +69,9 @@ object VoiceTinyAsrEvents {
         if (right.isEmpty()) return left
         val l = left.last()
         val r = right.first()
+        val continued = VoiceMixedText.continueAfter(left, right)
+        if (continued.isEmpty()) return left
+        if (continued != right) return left + continued
         val gap = l.code < 128 && r.code < 128 && r.isLetterOrDigit() &&
             (l.isLetterOrDigit() || l in ",.!?;:%")
         return if (gap) "$left $right" else left + right

@@ -33,4 +33,11 @@ class VoiceStreamTextTest {
         val stable = VoiceStreamText.commitPartial("", "你好")
         assertEquals("你好世界", VoiceStreamText.join(stable, "世界"))
     }
+
+    @Test
+    fun endpointDoesNotDoubleThePeriod() {
+        assertEquals("今天天气很好。我们出去", VoiceStreamText.join("今天天气很好。", "。我们出去"))
+        assertEquals("今天天气很好。", VoiceStreamText.join("今天天气很好。", "。"))
+        assertEquals("今天天气很好。我们出去", VoiceStreamText.join("今天天气很好", "。我们出去"))
+    }
 }

@@ -13,12 +13,27 @@ object VoiceContextCorrect {
     private val fillers = listOf("嗯", "啊", "呃", "额", "那个", "就是")
 
     fun apply(before: String, transcript: String): String {
-        var text = transcript.trim()
+        var text = VoiceMixedText.normalize(stripJunk(transcript))
         if (text.isEmpty()) return ""
         text = stripFillers(text)
         text = stripOverlap(before, text)
         return text.trim()
     }
+
+    /** 识别器偶发的替换符、零宽字符和词表记号，不能进输入框。 */
+    internal fun stripJunk(text: String): String {
+        val withoutMarks = junkMarks.replace(text, "")
+        val out = StringBuilder(withoutMarks.length)
+        for (ch in withoutMarks) {
+            if (ch == '\uFFFD' || ch == '▁' || ch == '\uFEFF') continue
+            if (ch.code < 0x20) continue
+            if (ch in '\u200B'..'\u200D') continue
+            out.append(ch)
+        }
+        return out.toString()
+    }
+
+    private val junkMarks = Regex("""<\|[^|>]{1,32}\|>|<(?:unk|blk|sos|eos|pad)>""")
 
     /** 前文尾部和识别开头重复时，只保留新说的部分。至少重复 2 个字才剥，避免误伤单字。 */
     fun stripOverlap(before: String, transcript: String): String {

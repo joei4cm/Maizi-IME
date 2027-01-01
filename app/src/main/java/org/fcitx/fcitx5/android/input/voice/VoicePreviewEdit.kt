@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.voice
 
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 
 /**
@@ -35,6 +36,38 @@ object VoicePreviewEdit {
         return Span(prefix, oldEnd, new.substring(prefix, newEnd))
     }
 
+    /**
+     * 光标前的文本。有的输入框不实现 [InputConnection.getTextBeforeCursor]，
+     * 再读一次 extracted text。两处都读不到时返回 null。
+     */
+    fun textBefore(ic: InputConnection): String? {
+        ic.getTextBeforeCursor(MAX_FIELD, 0)?.toString()?.let { return it }
+        val extracted = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        val text = extracted.text?.toString() ?: return null
+        // 截断窗口对不上绝对下标，预览起点会错位，这种结果不用。
+        if (extracted.startOffset > 0) return null
+        val end = extracted.selectionEnd
+        if (end < 0 || end > text.length) return null
+        return text.substring(0, end).takeLast(MAX_FIELD)
+    }
+
+    /**
+     * 用户从预览末尾删掉了一截。输入框里从 [base] 起只剩 [preview] 的前缀，
+     * 这时不能再把识别出的整句写回去。
+     */
+    fun userClearedTail(before: String, base: Int, preview: String): Boolean {
+        if (preview.isEmpty() || base < 0) return false
+        if (base > before.length) return true
+        val actual = before.substring(base)
+        if (actual == preview) return false
+        return preview.startsWith(actual)
+    }
+
+    /** 预览起点。能读到光标前文本时用它的长度，避免选区回调还没跟上。 */
+    fun previewBase(before: String?, selectionStart: Int): Int {
+        return before?.length ?: selectionStart
+    }
+
     fun apply(ic: InputConnection, base: Int, old: String, new: String) {
         if (old == new) return
         ic.beginBatchEdit()
@@ -52,9 +85,21 @@ object VoicePreviewEdit {
         }
     }
 
+    /** 第一次写入后确认输入框里就是这一句。读不到文本时不重写。 */
+    fun ensurePreview(ic: InputConnection, base: Int, expected: String) {
+        if (previewEquals(ic, base, expected) == false) {
+            ic.beginBatchEdit()
+            try {
+                rewritePreview(ic, base, expected)
+            } finally {
+                ic.endBatchEdit()
+            }
+        }
+    }
+
     /** 读得到输入框时，确认光标前的预览已经是 [expected]。读不到就返回 null，不据此重写。 */
     private fun previewEquals(ic: InputConnection, base: Int, expected: String): Boolean? {
-        val before = ic.getTextBeforeCursor(MAX_FIELD, 0)?.toString() ?: return null
+        val before = textBefore(ic) ?: return null
         if (base < 0 || before.length != base + expected.length) return false
         return before.regionMatches(base, expected, 0, expected.length)
     }
@@ -64,7 +109,7 @@ object VoicePreviewEdit {
      * 删掉从预览起点到光标的那段，再写入完整新句。
      */
     private fun rewritePreview(ic: InputConnection, base: Int, new: String) {
-        val before = ic.getTextBeforeCursor(MAX_FIELD, 0)?.toString() ?: run {
+        val before = textBefore(ic) ?: run {
             ic.setComposingText(new, 1)
             return
         }

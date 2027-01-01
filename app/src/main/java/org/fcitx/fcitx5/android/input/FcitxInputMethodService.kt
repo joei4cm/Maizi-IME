@@ -1213,23 +1213,55 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     /** 当前听写预览。空串表示这一轮还没往输入框里写过字。 */
     private var voicePreview = ""
     private var voicePreviewStart = -1
+    /** 用户改过预览之后，这一轮识别结果不能再写回输入框。 */
+    private var voicePreviewFrozen = false
+    /** 正在由输入法改写预览。期间的选区回调不是用户退格。 */
+    private var voicePreviewWriting = false
+
+    /** 用户删改了听写预览。由工具栏停掉这一轮识别，且不要把原文写回去。 */
+    var onVoicePreviewEdited: (() -> Unit)? = null
+
+    /** 新的一轮听写开始前，清掉上一轮留下的预览状态。 */
+    fun beginVoicePreview() {
+        voicePreview = ""
+        voicePreviewStart = -1
+        voicePreviewFrozen = false
+        voicePreviewWriting = false
+    }
 
     /** 听写预览。只改和上一版不同的那一段，停顿后的纠错不会整句重写。 */
     fun updateVoicePreview(text: String) {
         val ic = currentInputConnection ?: return
+        if (voicePreviewFrozen) return
+        if (freezeIfUserEditedPreview(ic)) return
         if (text == voicePreview) return
-        if (voicePreview.isEmpty()) {
-            voicePreviewStart = selection.latest.start
-            ic.setComposingText(text, 1)
-        } else {
-            org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.apply(
-                ic, voicePreviewStart, voicePreview, text,
-            )
+        voicePreviewWriting = true
+        try {
+            if (voicePreview.isEmpty()) {
+                val before = org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.textBefore(ic)
+                voicePreviewStart = org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.previewBase(
+                    before, selection.latest.start,
+                )
+                ic.setComposingText(text, 1)
+                org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.ensurePreview(
+                    ic, voicePreviewStart, text,
+                )
+            } else {
+                org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.apply(
+                    ic, voicePreviewStart, voicePreview, text,
+                )
+            }
+            voicePreview = text
+        } finally {
+            voicePreviewWriting = false
         }
-        voicePreview = text
     }
 
     fun clearVoicePreview() {
+        if (voicePreviewFrozen) {
+            finishFrozenVoicePreview()
+            return
+        }
         if (voicePreview.isEmpty() && voicePreviewStart < 0) {
             currentInputConnection?.setComposingText("", 0)
             return
@@ -1241,6 +1273,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     /** 预览已经在输入框里时，收尾只结束 composing，不再 commit 一遍。 */
     fun commitVoicePreview(text: String) {
+        val ic = currentInputConnection
+        if (!voicePreviewFrozen && ic != null) freezeIfUserEditedPreview(ic)
+        if (voicePreviewFrozen) {
+            finishFrozenVoicePreview()
+            return
+        }
         if (text.isEmpty()) {
             clearVoicePreview()
             return
@@ -1250,13 +1288,43 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             return
         }
         updateVoicePreview(text)
-        val ic = currentInputConnection ?: return
+        if (voicePreviewFrozen) {
+            finishFrozenVoicePreview()
+            return
+        }
+        val editor = currentInputConnection ?: return
         clearVoicePredictions()
         inputView?.onCommitText(text)
         effectsOverlay?.onCommit(text)
         voicePreview = ""
         voicePreviewStart = -1
-        ic.finishComposingText()
+        editor.finishComposingText()
+    }
+
+    /** 用户已经删改预览时，留下输入框里的字，只结束 composing。 */
+    private fun finishFrozenVoicePreview() {
+        voicePreviewFrozen = false
+        voicePreview = ""
+        voicePreviewStart = -1
+        currentInputConnection?.finishComposingText()
+    }
+
+    /**
+     * 预览还在时，输入框里若只剩预览的前缀，说明用户按了退格。
+     * 冻结这一轮，避免下一次识别或收尾把删掉的字写回去。
+     */
+    private fun freezeIfUserEditedPreview(ic: android.view.inputmethod.InputConnection): Boolean {
+        if (voicePreviewWriting || voicePreviewFrozen || voicePreview.isEmpty()) return voicePreviewFrozen
+        val before = org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.textBefore(ic) ?: return false
+        if (!org.fcitx.fcitx5.android.input.voice.VoicePreviewEdit.userClearedTail(
+                before, voicePreviewStart, voicePreview,
+            )
+        ) {
+            return false
+        }
+        voicePreviewFrozen = true
+        onVoicePreviewEdited?.invoke()
+        return true
     }
 
     fun commitVoicePrediction(text: String) {
@@ -3035,6 +3103,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         cursorUpdateIndex += 1
         Timber.d("onUpdateSelection: old=[$oldSelStart,$oldSelEnd] new=[$newSelStart,$newSelEnd]")
         handleCursorUpdate(newSelStart, newSelEnd, cursorUpdateIndex)
+        currentInputConnection?.let { freezeIfUserEditedPreview(it) }
         inputView?.updateSelection(newSelStart, newSelEnd)
     }
 
@@ -3320,6 +3389,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     override fun onFinishInput() {
         voicePreview = ""
         voicePreviewStart = -1
+        voicePreviewFrozen = false
+        voicePreviewWriting = false
         clearVoicePredictions()
         Timber.d("onFinishInput: currentInputStarted=$currentInputStarted isInputViewShown=$isInputViewShown")
         clearAltLatchAndMetaState()
