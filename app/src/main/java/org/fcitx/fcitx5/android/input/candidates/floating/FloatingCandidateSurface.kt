@@ -6,15 +6,11 @@
 package org.fcitx.fcitx5.android.input.candidates.floating
 
 /**
- * 悬浮候选窗只在物理键盘独占输入面时出现。
- *
- * 屏幕键盘或候选栏所在的输入视图一旦露出来，竖排候选就不能再画：
- * 它会盖住聊天内容和按键。虚拟键盘模式同样禁止。事件订阅标志不能单独决定显示，
- * 因为符号面板等路径会在物理模式下把输入视图重新亮出来。
+ * 候选面始终是底部横向候选栏。竖向悬浮窗不再出现，避免盖住聊天内容，
+ * 也避免飞字按列选词时对不上纵向列表。
  */
 object FloatingCandidateSurface {
-    fun allows(virtualKeyboard: Boolean, inputViewVisible: Boolean): Boolean =
-        !virtualKeyboard && !inputViewVisible
+    fun allows(virtualKeyboard: Boolean, inputViewVisible: Boolean): Boolean = false
 
     fun shouldShow(surfaceActive: Boolean, hasContent: Boolean): Boolean =
         surfaceActive && hasContent

@@ -90,7 +90,6 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidateSurface
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
 import org.fcitx.fcitx5.android.input.effects.CommitEffectsOverlay
@@ -138,14 +137,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var candidatesView: CandidatesView? = null
 
     /**
-     * 悬浮竖排候选只在物理键盘独占输入面时出现。
-     * 输入视图一露出来（屏幕键盘、候选栏、符号面板），就必须收起，否则会盖住聊天和按键。
+     * 候选面始终是底部横向候选栏。竖向悬浮窗不再盖到聊天内容上。
      */
-    internal fun allowsFloatingCandidates(): Boolean =
-        FloatingCandidateSurface.allows(
-            virtualKeyboard = inputDeviceMgr.isVirtualKeyboard,
-            inputViewVisible = inputView?.visibility == View.VISIBLE,
-        )
+    internal fun allowsFloatingCandidates(): Boolean = false
 
     internal fun syncFloatingCandidateSurface() {
         candidatesView?.syncSurfaceVisibility()
@@ -156,9 +150,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private val navbarMgr = NavigationBarManager()
     private val inputDeviceMgr = InputDeviceManager { isVirtualKeyboard ->
         postFcitxJob {
-            setCandidatePagingMode(if (isVirtualKeyboard) 0 else 1)
+            // 横向候选栏按整表分页，两种键盘模式都用 bulk。
+            setCandidatePagingMode(0)
         }
-        currentInputConnection?.monitorCursorAnchor(!isVirtualKeyboard)
+        currentInputConnection?.monitorCursorAnchor(false)
         effectsOverlay?.setCandidatesView(candidatesView)
         if (isVirtualKeyboard) {
             hideStatusIcon()
@@ -1713,22 +1708,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     /**
      * Rects for keyboard fly-text hit-testing, each paired with the engine selection index.
-     * Prefers the floating [CandidatesView]; on the config where the engine emits bulk candidate
-     * lists (show_candidates_window=Disabled → only CandidateListEvent, no PagedCandidateEvent) the
-     * floating window stays INVISIBLE and the visible surface is the InputView candidate bar, so
-     * fall back to that. Both sources return `select`-ready indexes, so [onSelect] is a plain
-     * `select(pos)` either way. One diagnostic line per empty probe keeps the active surface
+     * The visible surface is the horizontal candidate bar. Indexes are `select`-ready, so
+     * [onSelect] can commit directly. One diagnostic line per empty probe keeps the surface
      * observable in logcat.
      */
     private fun flyCandidateRects(): List<Pair<Int, Rect>> {
-        val floating = candidatesView?.candidateScreenRects().orEmpty()
-        if (floating.isNotEmpty()) return floating
         val bar = inputView?.flyCandidateRects().orEmpty()
         if (bar.isEmpty()) {
             Timber.i(
-                "FlyText: no candidate rects (floatingVis=${candidatesView?.visibility}, " +
-                        "floatingPaged=${lastPagedCandidateData.candidates.size}, " +
-                        "barListed=${lastCandidateListData.candidates.size})"
+                "FlyText: no candidate rects (barListed=${lastCandidateListData.candidates.size})"
             )
         }
         return bar
@@ -2381,7 +2369,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // `inputDeviceMgr.isVirtualKeyboard` 分支**之外**：
             //  - 开关类动作与候选窗状态、preedit、编辑器焦点全无关系，若挂在后面的 early-return
             //    之下，就会变成"没在打字时按不动"的静默失效（hideStatusBar、选字特效都栽过这类坑）；
-            //  - 物理键盘模式下 InputView 已不是候选面，动作键仍必须可达。
+            //  - 物理键盘模式下动作键仍必须可达。
             // 消费后记入 consumedHardwareCandidateShortcutKeys，交给 onKeyUp 一并吞掉。
             val shortcutAction = inputView?.handleHardwareActionShortcut(effectiveEvent)
             if (shortcutAction != null) {
@@ -2399,34 +2387,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             return true
         }
         if (event.repeatCount == 0) {
-            // Candidate-selection dispatch. The two surfaces handle different key sets:
-            //  - Virtual keyboard mode: the horizontal candidate bar (InputView) is the surface.
-            //  - Physical keyboard mode: the floating CandidatesView is the surface.
-            // In PHYSICAL mode we probe CandidatesView FIRST, then fall back to InputView. This
-            // matters because a candidate key can also be bound to the symbol picker (the
-            // blackberry profile binds Alt_R to BOTH candidate3 and symbolPicker). InputView's
-            // symbol toggle would otherwise swallow the key before the floating window ever sees
-            // it — leaving the 3rd candidate unselectable — because in physical mode InputView no
-            // longer receives candidate events, so its "no active input" guard is permanently
-            // true and the toggle always fires. Probing CandidatesView first lets the candidate
-            // win when candidates are showing, and the symbol picker still reaches InputView when
-            // they are not. Global actions keep falling through to InputView as before.
-            // In VIRTUAL mode only InputView is consulted (CandidatesView isn't the surface).
+            // 横向候选栏是唯一候选面。物理键盘模式下，和弦修饰键兼符号键的按下必须先挂起：
+            // Elite 的 SYM、Q25 的 Alt_R（兼 candidate3Key）都是修饰键。让候选面先看到这次按下，
+            // 「按住修饰键 + 字母」会先把候选选掉。挂起后松手再补发。
             val handled = if (!inputDeviceMgr.isVirtualKeyboard) {
-                // 和弦修饰键兼符号键的按下必须**先于候选面**挂起：Elite 的 SYM、Q25 的 Alt_R
-                // （兼 candidate3Key）都是修饰键。让候选面先看到这次按下的话，「按住修饰键 + 字母」
-                // 在打字途中会先把候选选掉 —— 匹配逻辑再对也只会打成错字。
-                // 挂起后松手时补发（见 onKeyUp 的 tap-hold 收尾），两个角色都不丢。
                 inputView?.handleHardwareChordTapHold(effectiveEvent) == true ||
-                    // Floating CandidatesView is the primary surface in physical mode.
-                    candidatesView?.handleHardwareCandidateShortcut(effectiveEvent) == true ||
-                    // When the floating window isn't showing candidates, the symbol key (Alt_R on
-                    // BlackBerry, where SYM reports as KEYCODE_ALT_RIGHT) opens the symbol window
-                    // directly. InputView's own noActiveInput guard is frozen in physical mode, so
-                    // we gate on the live floating-window state and toggle via the unguarded path.
-                    (candidatesView?.isShowingCandidates() != true &&
-                        inputView?.handleHardwareSymKey(effectiveEvent) == true) ||
-                    // Fall through to InputView for global actions and everything else.
                     inputView?.handleHardwareCandidateShortcut(effectiveEvent) == true
             } else {
                 inputView?.handleHardwareCandidateShortcut(effectiveEvent) == true
@@ -2516,9 +2481,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // 轻按就永远补不发出来。
         //
         // 补发顺序 = 这个键在按下时本该走的顺序：先当候选键（Q25 的 Alt_R 兼 candidate3），
-        // 候选面不接（没显示候选 / 候选数不够 / Elite 的 SYM 不是选字键）才切符号窗口。
+        // 候选栏不接（没显示候选 / 候选数不够 / Elite 的 SYM 不是选字键）才切符号窗口。
         if (HardwareChord.consumeSymbolTap(keyCode)) {
-            if (candidatesView?.handleChordTapRelease(event) != true) {
+            if (inputView?.handleChordTapRelease(event) != true) {
                 inputView?.onHardwareSymbolTapReleased()
             }
             return true
@@ -3058,10 +3023,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         postFcitxJob {
             focus(true)
         }
-        if (inputDeviceMgr.evaluateOnStartInputView(info, this)) {
-            // because onStartInputView will always be called after onStartInput,
-            // editorInfo and capFlags should be up-to-date
-            inputView?.startInput(info, capabilityFlags, restarting)
+        val virtualKeyboard = inputDeviceMgr.evaluateOnStartInputView(info, this)
+        // 物理键盘模式也要启动输入视图：横向候选栏在这里，屏幕按键由模式切换收起。
+        inputView?.startInput(info, capabilityFlags, restarting)
+        if (virtualKeyboard) {
             // 触摸机：揭开 HiddenKeyboard 残留即可。勿 SHOW_FORCED，否则点空白处无法收起。
             if (!DeviceInfo.looksLikeFullKeyboardDevice() ||
                 AppPrefs.getInstance().hardwareKeyboard.keyProfile.getValue() ==
@@ -3073,14 +3038,6 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 updateInputViewShown()
             }
         } else {
-            if (currentInputConnection?.monitorCursorAnchor() != true) {
-                if (!decorLocationUpdated) {
-                    updateDecorLocation()
-                }
-                // anchor CandidatesView to bottom-left corner in case InputConnection does not
-                // support monitoring CursorAnchorInfo
-                candidatesView?.updateCursorAnchor(contentSize)
-            }
             showStatusIcon(StatusIconMapping.fromEntry(fcitx.runImmediately { inputMethodEntryCached }))
         }
         // Re-starting an input session is another chance for the event channel to have been lost

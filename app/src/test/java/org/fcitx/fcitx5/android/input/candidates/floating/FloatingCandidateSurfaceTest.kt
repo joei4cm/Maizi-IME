@@ -11,26 +11,17 @@ import org.junit.Test
 class FloatingCandidateSurfaceTest {
 
     @Test
-    fun softKeyboardNeverAllowsFloatingWindow() {
+    fun candidateSurfaceIsAlwaysTheHorizontalBar() {
         assertFalse(
             FloatingCandidateSurface.allows(virtualKeyboard = true, inputViewVisible = true)
         )
         assertFalse(
             FloatingCandidateSurface.allows(virtualKeyboard = true, inputViewVisible = false)
         )
-    }
-
-    @Test
-    fun visibleInputViewBlocksFloatingWindowEvenInPhysicalMode() {
-        // 物理模式里符号面板会把输入视图重新亮出来，这时竖排候选仍要收起。
         assertFalse(
             FloatingCandidateSurface.allows(virtualKeyboard = false, inputViewVisible = true)
         )
-    }
-
-    @Test
-    fun physicalKeyboardAllowsFloatingWindowOnlyWhenInputViewIsHidden() {
-        assertTrue(
+        assertFalse(
             FloatingCandidateSurface.allows(virtualKeyboard = false, inputViewVisible = false)
         )
     }

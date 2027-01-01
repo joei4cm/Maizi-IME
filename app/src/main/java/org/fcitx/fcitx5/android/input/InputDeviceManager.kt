@@ -23,21 +23,16 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
 
     private fun setupInputViewEvents(isVirtual: Boolean) {
         val iv = inputView ?: return
-        iv.handleEvents = isVirtual
-        iv.visibility = if (isVirtual) View.VISIBLE else View.GONE
+        // 物理键盘打字时底栏仍是候选面：横向候选栏要一直收事件，屏幕按键另外收起。
+        iv.handleEvents = true
+        iv.visibility = View.VISIBLE
     }
 
     private fun setupCandidatesViewEvents(isVirtual: Boolean) {
         val cv = candidatesView ?: return
-        cv.handleEvents = !isVirtual
-        // 输入视图还露着（屏幕键盘或后来亮出的面板）时，悬浮窗必须收起。
-        // 物理键盘独占输入面时再按内容决定显示，空窗口保持原来的收起状态。
-        val inputViewVisible = inputView?.visibility == View.VISIBLE
-        if (isVirtual || inputViewVisible) {
-            cv.visibility = View.GONE
-        } else {
-            cv.syncSurfaceVisibility()
-        }
+        // 候选一律走底部横向候选栏。竖向悬浮窗不再作为物理键盘的候选面。
+        cv.handleEvents = false
+        cv.visibility = View.GONE
     }
 
     private fun setupViewEvents(isVirtual: Boolean) {
@@ -83,7 +78,7 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
     fun setInputView(inputView: InputView) {
         this.inputView = inputView
         setupInputViewEvents(this.isVirtualKeyboard)
-        // sync the initial mode so the symbol-window toggle knows whether to reveal InputView
+        // 新视图按当前模式收起或展开屏幕按键。reapplyMode 不走这里，避免把用户手动收起的键盘又展开。
         inputView.onKeyboardModeChanged(this.isVirtualKeyboard)
     }
 
