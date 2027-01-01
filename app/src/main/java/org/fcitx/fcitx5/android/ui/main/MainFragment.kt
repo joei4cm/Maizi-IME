@@ -25,6 +25,9 @@ import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
+import org.fcitx.fcitx5.android.data.prefs.HardwareKeyProfiles
+import org.fcitx.fcitx5.android.data.voice.VoiceAsrKind
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsHomeMenu
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsNavPreference
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.update.UpdateChecker
@@ -70,6 +73,9 @@ class MainFragment : PaddingPreferenceFragment() {
 
     private var pinyinEnginePref: Preference? = null
     private var screenKeyboardPref: Preference? = null
+    private var hardwareKeyboardPref: Preference? = null
+    private var candidatesWindowPref: Preference? = null
+    private var voicePref: Preference? = null
 
     private fun PreferenceCategory.addDestinationPreference(
         @StringRes title: Int,
@@ -94,108 +100,143 @@ class MainFragment : PaddingPreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
-            addCategory(R.string.settings_group_input) {
-                pinyinEnginePref = addDestinationPreference(
-                    R.string.pinyin_engine,
-                    R.drawable.ic_baseline_spellcheck_24,
-                    SettingsRoute.PinyinEngine,
-                    currentPinyinEngineSummary(),
-                )
-                addDestinationPreference(
-                    R.string.input_methods,
-                    R.drawable.ic_baseline_view_module_24,
-                    SettingsRoute.InputMethodList,
-                )
-                addDestinationPreference(
-                    R.string.dictionary,
-                    R.drawable.ic_baseline_library_books_24,
-                    SettingsRoute.Dictionary,
-                )
-                addDestinationPreference(
-                    R.string.plugins,
-                    R.drawable.ic_baseline_extension_24,
-                    SettingsRoute.Plugin,
-                )
+            SettingsHomeMenu.groups.forEach { spec ->
+                addCategory(groupTitle(spec.group)) {
+                    spec.items.forEach { item -> addHomeItem(item) }
+                }
             }
-            addCategory(R.string.settings_group_keyboard) {
-                screenKeyboardPref = addDestinationPreference(
-                    R.string.virtual_keyboard,
-                    R.drawable.ic_baseline_keyboard_24,
-                    SettingsRoute.VirtualKeyboard,
-                    currentScreenKeyboardSummary(),
-                )
-                addDestinationPreference(
-                    R.string.hardware_keyboard,
-                    R.drawable.ic_baseline_keyboard_tab_24,
-                    SettingsRoute.HardwareKeyboard,
-                )
-                addDestinationPreference(
-                    R.string.shortcut_keys,
-                    R.drawable.ic_baseline_space_bar_24,
-                    SettingsRoute.ShortcutKeys,
-                )
-            }
-            addCategory(R.string.settings_group_candidates) {
-                addDestinationPreference(
-                    R.string.candidate_bar_options,
-                    R.drawable.ic_baseline_list_alt_24,
-                    SettingsRoute.CandidateBar,
-                )
-                addDestinationPreference(
-                    R.string.theme,
-                    R.drawable.ic_baseline_palette_24,
-                    SettingsRoute.Theme,
-                )
-                addDestinationPreference(
-                    R.string.emoji_and_symbols,
-                    R.drawable.ic_baseline_emoji_symbols_24,
-                    SettingsRoute.Symbol,
-                )
-            }
-            addCategory(R.string.settings_group_assist) {
-                addDestinationPreference(
-                    R.string.voice_input,
-                    R.drawable.ic_baseline_mic_24,
-                    SettingsRoute.VoiceInput,
-                )
-                addDestinationPreference(
-                    R.string.translation_settings,
-                    R.drawable.ic_baseline_language_24,
-                    SettingsRoute.Translation,
-                )
-                addDestinationPreference(
-                    R.string.clipboard,
-                    R.drawable.ic_clipboard,
-                    SettingsRoute.Clipboard,
-                )
-            }
-            addCategory(R.string.settings_group_more) {
-                addDestinationPreference(
-                    R.string.advanced,
-                    R.drawable.ic_baseline_tune_24,
-                    SettingsRoute.Advanced,
-                )
-            }
-            addCategory(R.string.about) {
-                checkUpdatePref = addDestinationPreference(
-                    R.string.check_update,
-                    R.drawable.ic_baseline_sync_24,
-                    summary = getString(R.string.update_status_unknown),
-                    showChevron = false,
-                    onClick = { checkForUpdates(manual = true) },
-                )
-                addDestinationPreference(
-                    R.string.about_app,
-                    R.drawable.ic_baseline_info_24,
-                    SettingsRoute.About,
-                    BuildConfig.VERSION_NAME,
-                )
-                addDestinationPreference(
-                    R.string.changelog,
-                    R.drawable.ic_baseline_text_format_24,
-                    SettingsRoute.Changelog,
-                )
-            }
+        }
+    }
+
+    private fun groupTitle(group: SettingsHomeMenu.Group): Int = when (group) {
+        SettingsHomeMenu.Group.Typing -> R.string.settings_group_typing
+        SettingsHomeMenu.Group.Keyboard -> R.string.settings_group_keyboard
+        SettingsHomeMenu.Group.Candidates -> R.string.settings_group_candidates
+        SettingsHomeMenu.Group.Appearance -> R.string.settings_group_appearance
+        SettingsHomeMenu.Group.Assist -> R.string.settings_group_assist
+        SettingsHomeMenu.Group.System -> R.string.settings_group_system
+        SettingsHomeMenu.Group.About -> R.string.about
+    }
+
+    private fun PreferenceCategory.addHomeItem(item: SettingsHomeMenu.Item) {
+        when (item) {
+            SettingsHomeMenu.Item.PinyinEngine -> pinyinEnginePref = addDestinationPreference(
+                R.string.pinyin_engine,
+                R.drawable.ic_baseline_spellcheck_24,
+                SettingsRoute.PinyinEngine,
+                currentPinyinEngineSummary(),
+            )
+            SettingsHomeMenu.Item.InputMethods -> addDestinationPreference(
+                R.string.input_methods,
+                R.drawable.ic_baseline_view_module_24,
+                SettingsRoute.InputMethodList,
+            )
+            SettingsHomeMenu.Item.Dictionary -> addDestinationPreference(
+                R.string.dictionary,
+                R.drawable.ic_baseline_library_books_24,
+                SettingsRoute.Dictionary,
+            )
+            SettingsHomeMenu.Item.QuickPhrase -> addDestinationPreference(
+                R.string.quickphrase_window_title,
+                R.drawable.ic_baseline_format_quote_24,
+                SettingsRoute.QuickPhraseList,
+                getString(R.string.settings_summary_quickphrase),
+            )
+            SettingsHomeMenu.Item.VirtualKeyboard -> screenKeyboardPref = addDestinationPreference(
+                R.string.virtual_keyboard,
+                R.drawable.ic_baseline_keyboard_24,
+                SettingsRoute.VirtualKeyboard,
+                currentScreenKeyboardSummary(),
+            )
+            SettingsHomeMenu.Item.HardwareKeyboard -> hardwareKeyboardPref = addDestinationPreference(
+                R.string.hardware_keyboard,
+                R.drawable.ic_baseline_keyboard_tab_24,
+                SettingsRoute.HardwareKeyboard,
+                currentHardwareKeyboardSummary(),
+            )
+            SettingsHomeMenu.Item.ShortcutKeys -> addDestinationPreference(
+                R.string.shortcut_keys,
+                R.drawable.ic_baseline_space_bar_24,
+                SettingsRoute.ShortcutKeys,
+            )
+            SettingsHomeMenu.Item.CandidateBar -> addDestinationPreference(
+                R.string.candidate_bar_options,
+                R.drawable.ic_baseline_list_alt_24,
+                SettingsRoute.CandidateBar,
+            )
+            SettingsHomeMenu.Item.CandidatesWindow -> candidatesWindowPref = addDestinationPreference(
+                R.string.candidates_window,
+                R.drawable.ic_baseline_flip_24,
+                SettingsRoute.CandidatesWindow,
+                currentCandidatesWindowSummary(),
+            )
+            SettingsHomeMenu.Item.Theme -> addDestinationPreference(
+                R.string.theme,
+                R.drawable.ic_baseline_palette_24,
+                SettingsRoute.Theme,
+            )
+            SettingsHomeMenu.Item.Effects -> addDestinationPreference(
+                R.string.input_effects,
+                R.drawable.ic_baseline_auto_awesome_24,
+                SettingsRoute.Effects,
+                getString(R.string.settings_summary_effects),
+            )
+            SettingsHomeMenu.Item.Symbol -> addDestinationPreference(
+                R.string.emoji_and_symbols,
+                R.drawable.ic_baseline_emoji_symbols_24,
+                SettingsRoute.Symbol,
+            )
+            SettingsHomeMenu.Item.Voice -> voicePref = addDestinationPreference(
+                R.string.voice_input,
+                R.drawable.ic_baseline_mic_24,
+                SettingsRoute.VoiceInput,
+                currentVoiceSummary(),
+            )
+            SettingsHomeMenu.Item.Translation -> addDestinationPreference(
+                R.string.translation_settings,
+                R.drawable.ic_baseline_language_24,
+                SettingsRoute.Translation,
+            )
+            SettingsHomeMenu.Item.Clipboard -> addDestinationPreference(
+                R.string.clipboard,
+                R.drawable.ic_clipboard,
+                SettingsRoute.Clipboard,
+            )
+            SettingsHomeMenu.Item.Plugin -> addDestinationPreference(
+                R.string.plugins,
+                R.drawable.ic_baseline_extension_24,
+                SettingsRoute.Plugin,
+                getString(R.string.settings_summary_plugins),
+            )
+            SettingsHomeMenu.Item.Advanced -> addDestinationPreference(
+                R.string.advanced,
+                R.drawable.ic_baseline_tune_24,
+                SettingsRoute.Advanced,
+                getString(R.string.settings_summary_advanced),
+            )
+            SettingsHomeMenu.Item.UserManual -> addDestinationPreference(
+                R.string.user_manual,
+                R.drawable.ic_baseline_library_books_24,
+                SettingsRoute.UserManual,
+            )
+            SettingsHomeMenu.Item.CheckUpdate -> checkUpdatePref = addDestinationPreference(
+                R.string.check_update,
+                R.drawable.ic_baseline_sync_24,
+                summary = getString(R.string.update_status_unknown),
+                showChevron = false,
+                onClick = { checkForUpdates(manual = true) },
+            )
+            SettingsHomeMenu.Item.About -> addDestinationPreference(
+                R.string.about_app,
+                R.drawable.ic_baseline_info_24,
+                SettingsRoute.About,
+                BuildConfig.VERSION_NAME,
+            )
+            SettingsHomeMenu.Item.Changelog -> addDestinationPreference(
+                R.string.changelog,
+                R.drawable.ic_baseline_text_format_24,
+                SettingsRoute.Changelog,
+            )
         }
     }
 
@@ -203,6 +244,9 @@ class MainFragment : PaddingPreferenceFragment() {
         super.onResume()
         pinyinEnginePref?.summary = currentPinyinEngineSummary()
         screenKeyboardPref?.summary = currentScreenKeyboardSummary()
+        hardwareKeyboardPref?.summary = currentHardwareKeyboardSummary()
+        candidatesWindowPref?.summary = currentCandidatesWindowSummary()
+        voicePref?.summary = currentVoiceSummary()
         if (awaitingInstallPermission) {
             if (UpdateManager.isInstallPermissionGranted(requireContext())) {
                 awaitingInstallPermission = false
@@ -224,6 +268,31 @@ class MainFragment : PaddingPreferenceFragment() {
     private fun currentScreenKeyboardSummary(): String {
         val layout = AppPrefs.getInstance().keyboard.virtualLayout.getValue()
         return getString(layout.stringRes)
+    }
+
+    private fun currentHardwareKeyboardSummary(): String {
+        val profile = AppPrefs.getInstance().hardwareKeyboard.keyProfile.getValue()
+        return getString(HardwareKeyProfiles.labelResFor(profile))
+    }
+
+    private fun currentCandidatesWindowSummary(): String {
+        val mode = AppPrefs.getInstance().candidates.mode.getValue()
+        return getString(mode.stringRes)
+    }
+
+    private fun currentVoiceSummary(): String {
+        val voice = AppPrefs.getInstance().voice
+        if (!voice.builtInVoiceInput.getValue()) {
+            return getString(R.string.settings_summary_voice_off)
+        }
+        return getString(
+            when (voice.voiceAsrKind.getValue()) {
+                VoiceAsrKind.Streaming -> R.string.voice_asr_kind_streaming_short
+                VoiceAsrKind.TinyAsr -> R.string.voice_asr_kind_tinyasr_short
+                VoiceAsrKind.SenseVoice -> R.string.voice_asr_kind_sensevoice_short
+                VoiceAsrKind.Qwen3 -> R.string.voice_asr_kind_qwen3_short
+            }
+        )
     }
 
     // ============ Online update logic ============

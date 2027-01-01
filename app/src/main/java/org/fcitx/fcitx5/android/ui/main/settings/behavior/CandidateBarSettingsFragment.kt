@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.activityViewModels
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreference
 import org.fcitx.fcitx5.android.R
@@ -58,19 +59,14 @@ class CandidateBarSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInsta
         }
         fontStatusPref = fontStatus
         refreshFontStatus()
-        screen.addPreference(Preference(ctx).apply {
-            key = "candidate_window_link"
-            title = getString(R.string.candidates_window)
-            summary = getString(R.string.settings_summary_candidates_window)
+        val fontCat = PreferenceCategory(ctx).apply {
+            key = "candidate_font_category"
+            title = getString(R.string.cat_candidate_bar_font)
             isIconSpaceReserved = false
-            widgetLayoutResource = R.layout.preference_widget_chevron
-            setOnPreferenceClickListener {
-                navigateWithAnim(SettingsRoute.CandidatesWindow)
-                true
-            }
-        })
-        screen.addPreference(fontStatus)
-        screen.addPreference(Preference(ctx).apply {
+        }
+        screen.addPreference(fontCat)
+        fontCat.addPreference(fontStatus)
+        fontCat.addPreference(Preference(ctx).apply {
             key = "candidate_font_import"
             title = getString(R.string.candidate_font_import)
             summary = getString(R.string.candidate_font_import_summary)
@@ -80,7 +76,7 @@ class CandidateBarSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInsta
                 true
             }
         })
-        screen.addPreference(Preference(ctx).apply {
+        fontCat.addPreference(Preference(ctx).apply {
             key = "candidate_font_clear"
             title = getString(R.string.candidate_font_clear)
             summary = getString(R.string.candidate_font_clear_summary)
@@ -88,6 +84,23 @@ class CandidateBarSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInsta
             setOnPreferenceClickListener {
                 CandidateFont.clear(requireContext())
                 refreshFontStatus()
+                true
+            }
+        })
+        val windowCat = PreferenceCategory(ctx).apply {
+            key = "candidate_window_category"
+            title = getString(R.string.candidates_window)
+            isIconSpaceReserved = false
+        }
+        screen.addPreference(windowCat)
+        windowCat.addPreference(Preference(ctx).apply {
+            key = "candidate_window_link"
+            title = getString(R.string.candidates_window)
+            summary = getString(R.string.settings_summary_candidates_window)
+            isIconSpaceReserved = false
+            widgetLayoutResource = R.layout.preference_widget_chevron
+            setOnPreferenceClickListener {
+                navigateWithAnim(SettingsRoute.CandidatesWindow)
                 true
             }
         })

@@ -21,49 +21,12 @@ import org.fcitx.fcitx5.android.utils.navigateWithAnim
 class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().keyboard) {
 
     override fun onPreferenceUiCreated(screen: PreferenceScreen) {
-        // 高度在「尺寸」分类里；主题单独成页，这里加入口方便从虚拟键盘设置跳转。
-        val theme = Preference(requireContext()).apply {
-            key = "virtual_keyboard_theme_link"
-            title = getString(R.string.theme)
-            summary = getString(R.string.virtual_keyboard_theme_summary)
-            isIconSpaceReserved = false
-            widgetLayoutResource = R.layout.preference_widget_chevron
-            order = -100
-            setOnPreferenceClickListener {
-                navigateWithAnim(SettingsRoute.Theme)
-                true
-            }
-        }
-        screen.addPreference(theme)
-        screen.addPreference(linkPreference(
-            "virtual_keyboard_custom_link",
-            R.string.custom_keyboard,
-            R.string.settings_summary_custom_keyboard,
-            SettingsRoute.CustomKeyboard,
-            -99,
-        ))
-        screen.addPreference(linkPreference(
-            "virtual_keyboard_panel_link",
-            R.string.panel_cycle_settings,
-            R.string.settings_summary_panel_cycle,
-            SettingsRoute.PanelCycle,
-            -98,
-        ))
-        screen.addPreference(linkPreference(
-            "virtual_keyboard_effects_link",
-            R.string.input_effects,
-            R.string.settings_summary_effects,
-            SettingsRoute.Effects,
-            -97,
-        ))
-
         val hw = AppPrefs.getInstance().hardwareKeyboard
         val englishCat = PreferenceCategory(requireContext()).apply {
             key = "virtual_keyboard_english_input"
             title = getString(R.string.english_input_category)
             summary = getString(R.string.english_input_mode_summary)
             isIconSpaceReserved = false
-            order = -90
         }
         screen.addPreference(englishCat)
 
@@ -79,7 +42,6 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
             isIconSpaceReserved = false
             isSingleLineTitle = false
-            order = -89
         }
         val insertSpace = SwitchPreference(requireContext()).apply {
             key = hw.englishInsertSpace.key
@@ -90,7 +52,6 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             isIconSpaceReserved = false
             isSingleLineTitle = false
             isVisible = hw.englishInputMode.getValue() == EnglishInputMode.WordHint
-            order = -88
         }
         modePref.setOnPreferenceChangeListener { _, newValue ->
             insertSpace.isVisible = newValue == EnglishInputMode.WordHint.name
@@ -98,6 +59,43 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         }
         englishCat.addPreference(modePref)
         englishCat.addPreference(insertSpace)
+
+        val panelCat = PreferenceCategory(requireContext()).apply {
+            key = "virtual_keyboard_panels"
+            title = getString(R.string.cat_keyboard_panels)
+            isIconSpaceReserved = false
+        }
+        screen.addPreference(panelCat)
+        panelCat.addPreference(
+            linkPreference(
+                "virtual_keyboard_custom_link",
+                R.string.custom_keyboard,
+                R.string.settings_summary_custom_keyboard,
+                SettingsRoute.CustomKeyboard,
+            )
+        )
+        panelCat.addPreference(
+            linkPreference(
+                "virtual_keyboard_panel_link",
+                R.string.panel_cycle_settings,
+                R.string.settings_summary_panel_cycle,
+                SettingsRoute.PanelCycle,
+            )
+        )
+
+        reorderCategories(
+            screen,
+            listOf(
+                R.string.cat_keyboard_layout,
+                R.string.cat_keyboard_size,
+                R.string.cat_keyboard_swipe,
+                R.string.cat_keyboard_space_lang,
+                R.string.english_input_category,
+                R.string.cat_keyboard_panels,
+                R.string.cat_keyboard_feedback_vibration,
+                R.string.cat_keyboard_feedback_sound,
+            ),
+        )
     }
 
     private fun linkPreference(
@@ -105,17 +103,41 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         title: Int,
         summary: Int,
         route: SettingsRoute,
-        order: Int,
     ): Preference = Preference(requireContext()).apply {
         this.key = key
         this.title = getString(title)
         this.summary = getString(summary)
         isIconSpaceReserved = false
         widgetLayoutResource = R.layout.preference_widget_chevron
-        this.order = order
         setOnPreferenceClickListener {
             navigateWithAnim(route)
             true
+        }
+    }
+
+    /**
+     * 屏幕键盘页先给布局和尺寸，振动与声音放在后面。
+     * [ManagedPreferenceFragment] 按界面上的分类顺序生成页签。
+     */
+    private fun reorderCategories(screen: PreferenceScreen, titles: List<Int>) {
+        val categories = ArrayList<PreferenceCategory>()
+        for (i in 0 until screen.preferenceCount) {
+            val pref = screen.getPreference(i)
+            if (pref is PreferenceCategory) categories.add(pref)
+        }
+        val byTitle = categories.associateBy { it.title?.toString().orEmpty() }
+        categories.forEach { screen.removePreference(it) }
+        val placed = HashSet<String>()
+        titles.forEach { titleRes ->
+            val title = getString(titleRes)
+            byTitle[title]?.let {
+                screen.addPreference(it)
+                placed.add(title)
+            }
+        }
+        categories.forEach { cat ->
+            val title = cat.title?.toString().orEmpty()
+            if (title !in placed) screen.addPreference(cat)
         }
     }
 }
