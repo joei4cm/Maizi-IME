@@ -21,6 +21,7 @@ import org.fcitx.fcitx5.android.data.quickphrase.QuickPhrase
 import org.fcitx.fcitx5.android.ui.main.AboutFragment
 import org.fcitx.fcitx5.android.ui.main.ChangelogFragment
 import org.fcitx.fcitx5.android.ui.main.DeveloperFragment
+import org.fcitx.fcitx5.android.ui.main.UserManualFragment
 import org.fcitx.fcitx5.android.ui.main.LicensesFragment
 import org.fcitx.fcitx5.android.ui.main.MainFragment
 import org.fcitx.fcitx5.android.ui.main.PluginFragment
@@ -140,6 +141,9 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object Changelog : SettingsRoute()
+
+    @Serializable
+    data object UserManual : SettingsRoute()
 
     @Serializable
     data object AppDisplayName : SettingsRoute()
@@ -321,6 +325,9 @@ sealed class SettingsRoute : Parcelable {
             }
             fragment<ChangelogFragment, Changelog> {
                 label = ctx.getString(R.string.changelog)
+            }
+            fragment<UserManualFragment, UserManual> {
+                label = ctx.getString(R.string.user_manual)
             }
             fragment<AppDisplayNameSettingsFragment, AppDisplayName> {
                 label = ctx.getString(R.string.app_display_name)

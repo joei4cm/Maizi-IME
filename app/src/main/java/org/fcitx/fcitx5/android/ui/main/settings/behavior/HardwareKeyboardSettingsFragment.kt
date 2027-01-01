@@ -363,39 +363,6 @@ class HardwareKeyboardSettingsFragment : PaddingPreferenceFragment() {
         }
         altScreen.addPreference(altDeleteLineSwitch)
 
-        // Long-press a physical key to input its keycap symbol (BlackBerry-style). Default ON.
-        val longPressSymbolSwitch = SwitchPreference(context).apply {
-            key = hw.longPressSymbolEnabled.key
-            title = getString(R.string.hw_long_press_symbol)
-            summary = getString(R.string.hw_long_press_symbol_summary)
-            setDefaultValue(hw.longPressSymbolEnabled.getValue())
-            isChecked = hw.longPressSymbolEnabled.getValue()
-            isIconSpaceReserved = false
-        }
-        soundScreen.addPreference(longPressSymbolSwitch)
-
-        // Long-press duration (ms) before a held key commits its keycap symbol. Only meaningful
-        // while the switch above is on, so disable it unless the switch is checked.
-        val longPressSymbolThresholdPref = DialogSeekBarPreference(context).apply {
-            key = hw.longPressSymbolThreshold.key
-            title = getString(R.string.hw_long_press_symbol_threshold)
-            dialogTitle = getString(R.string.hw_long_press_symbol_threshold)
-            setDefaultValue(hw.longPressSymbolThreshold.defaultValue)
-            min = 300
-            max = 1000
-            step = 50
-            unit = "ms"
-            summaryProvider = DialogSeekBarPreference.SimpleSummaryProvider
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-        }
-        longPressSymbolThresholdPref.isEnabled = longPressSymbolSwitch.isChecked
-        longPressSymbolSwitch.setOnPreferenceChangeListener { _, newValue ->
-            longPressSymbolThresholdPref.isEnabled = newValue as Boolean
-            true
-        }
-        soundScreen.addPreference(longPressSymbolThresholdPref)
-
         // Play the keyboard click sound for physical key presses. Default ON. This switch is the
         // whole gate for physical keys (the on-screen keyboard's sound mode does not apply); the
         // volume below is physical-keyboard specific.
@@ -530,6 +497,40 @@ class HardwareKeyboardSettingsFragment : PaddingPreferenceFragment() {
         profileScreen.addPreference(symbolPickerPref)
         keyPrefs.add(symbolPickerPref)
 
+        // Long-press a physical key to input its keycap symbol (BlackBerry-style). Default ON.
+        // This is a typing action, so it sits with the key bindings rather than on the sound tab.
+        val longPressSymbolSwitch = SwitchPreference(context).apply {
+            key = hw.longPressSymbolEnabled.key
+            title = getString(R.string.hw_long_press_symbol)
+            summary = getString(R.string.hw_long_press_symbol_summary)
+            setDefaultValue(hw.longPressSymbolEnabled.getValue())
+            isChecked = hw.longPressSymbolEnabled.getValue()
+            isIconSpaceReserved = false
+        }
+        profileScreen.addPreference(longPressSymbolSwitch)
+
+        // Long-press duration (ms) before a held key commits its keycap symbol. Only meaningful
+        // while the switch above is on, so disable it unless the switch is checked.
+        val longPressSymbolThresholdPref = DialogSeekBarPreference(context).apply {
+            key = hw.longPressSymbolThreshold.key
+            title = getString(R.string.hw_long_press_symbol_threshold)
+            dialogTitle = getString(R.string.hw_long_press_symbol_threshold)
+            setDefaultValue(hw.longPressSymbolThreshold.defaultValue)
+            min = 300
+            max = 1000
+            step = 50
+            unit = "ms"
+            summaryProvider = DialogSeekBarPreference.SimpleSummaryProvider
+            isIconSpaceReserved = false
+            isSingleLineTitle = false
+        }
+        longPressSymbolThresholdPref.isEnabled = longPressSymbolSwitch.isChecked
+        longPressSymbolSwitch.setOnPreferenceChangeListener { _, newValue ->
+            longPressSymbolThresholdPref.isEnabled = newValue as Boolean
+            true
+        }
+        profileScreen.addPreference(longPressSymbolThresholdPref)
+
         // Apply the persisted quick-pick state's visibility to candidate2-5 BEFORE returning, so
         // the screen never briefly shows rows that the current state says should be hidden.
         setCandidateShortcutVisibility(hw.enableCandidateQuickPick.getValue())
@@ -538,7 +539,7 @@ class HardwareKeyboardSettingsFragment : PaddingPreferenceFragment() {
             getString(R.string.cat_hw_profile) to profileScreen,
             getString(R.string.cat_hw_flytext) to flyTextScreen,
             getString(R.string.cat_hw_alt) to altScreen,
-            getString(R.string.cat_hw_sound_symbol) to soundScreen
+            getString(R.string.cat_hw_sound) to soundScreen
         )
         selectedTab = (savedInstanceState?.getInt(KEY_SELECTED_TAB) ?: 0).coerceIn(0, screens.lastIndex)
         preferenceScreen = screens[selectedTab].second
