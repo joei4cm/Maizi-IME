@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.core
 
+import kotlinx.coroutines.delay
 import org.fcitx.fcitx5.android.data.rime.RimeApplyState
 import org.fcitx.fcitx5.android.data.rime.RimeDeployState
 import org.fcitx.fcitx5.android.data.rime.RimeDownloadablePack
@@ -107,8 +108,18 @@ suspend fun FcitxAPI.syncChinesePinyinEngine(
             } else {
                 Timber.i("rime deploy skipped; fingerprint current for %s", schemaId)
             }
+            waitForRimeMaintenance()
         }
     } finally {
         if (schemaId != null) RimeApplyState.end(kind)
     }
+}
+
+/** Deploy 请求返回时维护线程往往还在跑，等到真正结束再放开键盘。 */
+private suspend fun FcitxAPI.waitForRimeMaintenance() {
+    repeat(300) {
+        if (!rimeInMaintenance()) return
+        delay(100)
+    }
+    Timber.w("rime maintenance still running after wait")
 }

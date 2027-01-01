@@ -404,20 +404,22 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             onAudioLevel = { idleUi.voiceWaveView.level = it },
             onError = { msg ->
                 Timber.w("voice input error: %s", msg)
+                // 没听到声音时涟漪自己停住再转圈结束，不再弹 Toast。
+                if (msg == VoiceInputController.ERR_NO_AUDIO ||
+                    msg == VoiceInputController.ERR_NO_SPEECH
+                ) {
+                    return@VoiceInputController
+                }
                 context.toast(
                     when (msg) {
-                        VoiceInputController.ERR_NO_AUDIO -> R.string.voice_input_no_speech
-                        VoiceInputController.ERR_NO_SPEECH -> R.string.voice_input_no_transcript
                         VoiceInputController.ERR_RECOGNIZE -> R.string.voice_input_recognize_failed
                         else -> R.string.voice_input_unavailable
                     }
                 )
             },
             onMicReceiving = {
-                // Elite 物理键语音时工具栏可能不可见，音浪看不到；进声时再 Toast 一次确认
                 idleUi.voiceInputSlot.contentDescription =
                     context.getString(R.string.voice_input_receiving)
-                context.toast(R.string.voice_input_receiving)
             },
             contextBefore = {
                 service.currentInputConnection?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
@@ -479,9 +481,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
             VoiceModelManager.isPreviewReady() -> {
                 voiceInputController.start()
-                if (voiceInputController.state == VoiceInputController.State.Recording) {
-                    context.toast(R.string.voice_input_listening)
-                }
             }
 
             else -> {
@@ -947,6 +946,11 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     override fun onImeUpdate(ime: InputMethodEntry) {
         imeUniqueName = ime.uniqueName
         updateInputMethodIcon(ime)
+    }
+
+    fun setPinyinLoading(loading: Boolean) {
+        idleUi.setPinyinLoading(loading)
+        refreshBarVisibility()
     }
 
     private fun updateInputMethodIcon(ime: InputMethodEntry) {

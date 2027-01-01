@@ -81,6 +81,8 @@ abstract class BaseKeyboard(
 
     private val bounds = Rect()
     private val keyRows: List<ConstraintLayout>
+    private val keyViews = mutableListOf<KeyView>()
+    private var inputLocked = false
 
     /**
      * HashMap of [PointerId (Int)][MotionEvent.getPointerId] to [KeyView]
@@ -92,6 +94,7 @@ abstract class BaseKeyboard(
         SoftTouchOffset.load(context)
         keyRows = keyLayout.map { row ->
             val keyViews = row.map(::createKeyView)
+            this.keyViews.addAll(keyViews)
             constraintLayout Row@{
                 var totalWidth = 0f
                 keyViews.forEachIndexed { index, view ->
@@ -429,7 +432,7 @@ abstract class BaseKeyboard(
             if (kotlin.math.abs(rowIndex - rawRow) > 1) continue
             val rowKeys = row.children.filterIsInstance<KeyView>()
                 .onEach { it.updateBounds() }
-                .filter { it.bounds.width() > 0 }
+                .filter { it.bounds.width() > 0 && it.isEnabled }
                 .toList()
             if (rowKeys.isEmpty()) continue
             val letterRow = rowKeys.size >= 8
@@ -442,6 +445,9 @@ abstract class BaseKeyboard(
                 letterish.add(letterRow)
                 keyRowsOf.add(rowIndex)
             }
+        }
+        if (inputLocked) {
+            keys.removeAll { it.id != org.fcitx.fcitx5.android.R.id.button_lang }
         }
         if (keys.isEmpty()) return null
         val touchX = x + bounds.left
@@ -525,8 +531,8 @@ abstract class BaseKeyboard(
         SoftTouchHit.pending = SoftTouchHit.Sample(
             letter = letter,
             alternate = alt?.takeIf { !confident },
-            // Rank still treats cost as pixels: a normalized gap of one key width is one key.
-            alternateCost = ((altScore - primaryScore) * widths[winner]).coerceAtLeast(0f),
+            // Rank uses the normalized gap, so a near-tie alternate can sit next to the first word.
+            alternateCost = (altScore - primaryScore).coerceAtLeast(0f),
             confident = confident,
             sampleDx = touchX - rawCentersX[winner],
             sampleDy = touchY - rawCentersY[winner],
@@ -737,6 +743,24 @@ abstract class BaseKeyboard(
 
     open fun onInputMethodUpdate(ime: InputMethodEntry) {
         // do nothing by default
+    }
+
+    /**
+     * Gray every key except the globe. Used while the Chinese engine is still loading,
+     * so a tap cannot fall through as a Latin letter.
+     */
+    fun setInputLocked(locked: Boolean) {
+        if (inputLocked == locked) return
+        inputLocked = locked
+        for (key in keyViews) {
+            val globe = key.id == org.fcitx.fcitx5.android.R.id.button_lang
+            key.isEnabled = !locked || globe
+        }
+        onPinyinLoading(locked)
+    }
+
+    open fun onPinyinLoading(loading: Boolean) {
+        // Space bar label is updated by the text / nine-key layouts.
     }
 
     open fun onDetach() {

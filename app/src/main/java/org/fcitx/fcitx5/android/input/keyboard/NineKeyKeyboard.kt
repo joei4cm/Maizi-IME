@@ -112,9 +112,18 @@ class NineKeyKeyboard(
         updateSpaceBarLabel(ime)
     }
 
+    override fun onPinyinLoading(loading: Boolean) {
+        lastIme?.let { updateSpaceBarLabel(it) }
+        updateLangSwitchKey(loading || showLangSwitchKey.getValue())
+    }
+
     private fun updateSpaceBarLabel(ime: InputMethodEntry) {
         space.mainText.apply {
-            text = EnglishInputMode.spaceBarLabel(context, ime)
+            text = if (PinyinLoadGate.locked) {
+                context.getString(org.fcitx.fcitx5.android.R.string.pinyin_loading)
+            } else {
+                EnglishInputMode.spaceBarLabel(context, ime)
+            }
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
             alpha = 0.85f

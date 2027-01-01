@@ -676,6 +676,7 @@
     <string name="voice_asr_kind_sensevoice">SenseVoice-Small (~230 MB; corrects the streaming result at the end)</string>
     <string name="voice_asr_kind_qwen3">Qwen3-ASR 0.6B (~940 MB, more accurate; corrects the streaming result at the end)</string>
     <string name="voice_input">Voice input</string>
+    <string name="pinyin_loading">Loading pinyin…</string>
     <string name="voice_input_listening">Listening…</string>
     <string name="voice_input_receiving">Mic is picking up</string>
     <string name="voice_input_recognizing">Recognizing…</string>

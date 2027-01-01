@@ -37,6 +37,23 @@ set_target_properties(Rime_static PROPERTIES
 # https://cmake.org/cmake/help/latest/manual/cmake-generator-expressions.7.html#link-features
 set(RIME_TARGET $<LINK_LIBRARY:WHOLE_ARCHIVE,Rime_static>)
 set(RIME_DATA_DIR "${CMAKE_INSTALL_DATADIR}/rime-data")
+# Upstream fcitx5-rime drops keys during maintenance, and fcitx then commits them as Latin.
+# The submodule remote is upstream, so the fix lives as a patch applied before the native build.
+set(RIME_MAINTENANCE_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/../../../patches/maintenance-keys.patch")
+execute_process(
+        COMMAND git apply --check "${RIME_MAINTENANCE_PATCH}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-rime"
+        RESULT_VARIABLE RIME_MAINTENANCE_PATCH_NEEDED
+        OUTPUT_QUIET
+        ERROR_QUIET
+)
+if(RIME_MAINTENANCE_PATCH_NEEDED EQUAL 0)
+    execute_process(
+            COMMAND git apply "${RIME_MAINTENANCE_PATCH}"
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-rime"
+            COMMAND_ERROR_IS_FATAL ANY
+    )
+endif()
 add_subdirectory(fcitx5-rime)
 
 install(FILES

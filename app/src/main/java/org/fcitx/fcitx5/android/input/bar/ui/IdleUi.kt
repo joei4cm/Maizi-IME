@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.animation.AlphaAnimation
 import android.view.animation.AnimationSet
 import android.view.animation.TranslateAnimation
+import android.widget.TextView
 import android.widget.ViewAnimator
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
@@ -188,10 +189,37 @@ class IdleUi(
         })
     }
 
+    val pinyinLoadHint = TextView(ctx).apply {
+        visibility = View.GONE
+        gravity = Gravity.CENTER
+        text = ctx.getString(R.string.pinyin_loading)
+        setTextColor(theme.keyTextColor)
+        textSize = 14f
+    }
+
     override val root = frameLayout {
         add(idleBody, lParams(matchParent, matchParent))
         add(softToolbar.root, lParams(matchParent, matchParent))
         add(numberRow, lParams(matchParent, matchParent))
+        add(pinyinLoadHint, lParams(matchParent, matchParent))
+    }
+
+    private var pinyinLoading = false
+
+    fun setPinyinLoading(loading: Boolean) {
+        if (pinyinLoading == loading) return
+        pinyinLoading = loading
+        applyPinyinLoadingVisibility()
+        if (!loading) updateState(currentState)
+    }
+
+    private fun applyPinyinLoadingVisibility() {
+        pinyinLoadHint.visibility = if (pinyinLoading) View.VISIBLE else View.GONE
+        if (pinyinLoading) {
+            softToolbar.root.visibility = View.INVISIBLE
+            idleBody.visibility = View.INVISIBLE
+            numberRow.visibility = View.INVISIBLE
+        }
     }
 
     init {
@@ -345,6 +373,7 @@ class IdleUi(
             }
         }
         currentState = state
+        applyPinyinLoadingVisibility()
         updateMenuButtonContentDescription()
         updateMenuButtonRotation(instant = !fromUser)
         onStateChanged?.invoke()
