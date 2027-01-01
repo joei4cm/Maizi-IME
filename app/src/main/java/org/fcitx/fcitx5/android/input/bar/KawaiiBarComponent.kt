@@ -480,6 +480,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 context.toast(R.string.voice_input_model_downloading)
 
             VoiceModelManager.isPreviewReady() -> {
+                service.onVoicePreviewEdited = { voiceInputController.abandon() }
+                service.beginVoicePreview()
                 voiceInputController.start()
             }
 
@@ -870,6 +872,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 onClipboardUpdateListener.onUpdate(it)
             }
         }
+        service.onVoicePreviewEdited = { voiceInputController.abandon() }
         ClipboardManager.addOnUpdateListener(onClipboardUpdateListener)
         clipboardSuggestion.registerOnChangeListener(onClipboardSuggestionUpdateListener)
         clipboardItemTimeout.registerOnChangeListener(onClipboardTimeoutUpdateListener)

@@ -34,7 +34,7 @@ object VoiceMixedText {
 
     fun join(stable: String, partial: String): String {
         val head = stable.trim()
-        val tail = partial.trim()
+        val tail = continueAfter(head, partial)
         if (head.isEmpty()) return normalize(tail)
         if (tail.isEmpty()) return normalize(head)
         val gap = if (needsSpace(head.last(), tail.first()) ||
@@ -64,6 +64,24 @@ object VoiceMixedText {
         if (isMixed(live) && (!hasChinese(next) || !hasEnglish(next))) return live
         return next
     }
+
+    /**
+     * 端点重置后，下一段开头有时会再带一个标点。
+     * 前文已经以标点结束时，去掉这段重复的开头，避免「很好。。下一句」。
+     */
+    fun continueAfter(stable: String, partial: String): String {
+        var tail = partial.trim()
+        val head = stable.trim()
+        if (head.isEmpty() || tail.isEmpty()) return tail
+        if (!head.last().isSentencePunct()) return tail
+        while (tail.isNotEmpty() && (tail.first().isSentencePunct() || tail.first().isWhitespace())) {
+            tail = tail.drop(1).trimStart()
+        }
+        return tail
+    }
+
+    private fun Char.isSentencePunct(): Boolean =
+        this in "。．.！？!?，,、；;：:…—～~"
 
     /** 中英交界补一个空格。标点和数字不拆开。 */
     fun needsSpace(left: Char, right: Char): Boolean {

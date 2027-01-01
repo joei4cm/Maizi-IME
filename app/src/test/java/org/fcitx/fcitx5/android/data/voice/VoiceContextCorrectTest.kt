@@ -22,6 +22,13 @@ class VoiceContextCorrectTest {
     }
 
     @Test
+    fun stripsRecognizerJunk() {
+        assertEquals("你好", VoiceContextCorrect.apply("", "你\uFFFD好"))
+        assertEquals("你好", VoiceContextCorrect.apply("", "<unk>你好"))
+        assertEquals("打开 App", VoiceContextCorrect.apply("", "打开App"))
+    }
+
+    @Test
     fun stripsLeadingFiller() {
         assertEquals("我们走吧", VoiceContextCorrect.apply("", "嗯，我们走吧"))
         assertEquals("开始", VoiceContextCorrect.apply("那就", "那个开始"))

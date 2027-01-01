@@ -56,6 +56,13 @@ class VoiceTinyAsrEventsTest {
     }
 
     @Test
+    fun nextCommitDoesNotRepeatThePeriod() {
+        val first = apply(Snapshot(), """[{"type":"commit","words":[{"text":"你好。"}]}]""")
+        val next = apply(first, """[{"type":"commit","words":[{"text":"。今天"}]}]""")
+        assertEquals("你好。今天", next.preview)
+    }
+
+    @Test
     fun replaceRewritesCommittedText() {
         val snap = apply(Snapshot("旧的"), """[{"type":"replace","words":[{"text":"新的一段"}]}]""")
         assertEquals("新的一段", snap.preview)

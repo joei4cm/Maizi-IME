@@ -92,6 +92,10 @@ class VoiceInputController(
     @Volatile
     private var sessionAborted = false
 
+    /** 用户改过预览。收尾时不要把这一轮识别原文交出去。 */
+    @Volatile
+    private var abandonCommit = false
+
     /** 本会话读到的峰值幅度（float PCM abs）。 */
     @Volatile
     private var sessionPeakAbs = 0f
@@ -185,6 +189,7 @@ class VoiceInputController(
         recording = true
         sessionText = ""
         sessionAborted = false
+        abandonCommit = false
         sessionPeakAbs = 0f
         recognizeFailed = false
         micReceivingNotified = false
@@ -388,10 +393,11 @@ class VoiceInputController(
             } else if (sessionText.isNotEmpty()) {
                 sessionText = VoiceContextCorrect.apply(sessionContext, sessionText)
             }
-            val text = sessionText
+            val abandoned = abandonCommit
+            val text = if (abandoned) "" else sessionText
             val peak = sessionPeakAbs
             val failed = recognizeFailed
-            val aborted = sessionAborted
+            val aborted = sessionAborted || abandoned
             val heard = micReceivingNotified
             sessionText = ""
             sessionPcmLen = 0
@@ -416,6 +422,16 @@ class VoiceInputController(
             }
             // 过期会话（已被 destroy 顶替）：什么都别做，避免迟到上屏/状态回退
         }
+    }
+
+    /**
+     * 用户已经改过预览：停掉这一轮，但不要把识别原文再送上屏。
+     * 输入框里留下的字由调用方保留。
+     */
+    @Synchronized
+    fun abandon() {
+        abandonCommit = true
+        if (state == State.Recording) stop()
     }
 
     /**
