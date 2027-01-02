@@ -33,7 +33,7 @@ Compared with the current [`izilooong/TapFeet`](https://github.com/izilooong/Tap
 | **One APK, two device types** | Hardware-keyboard phones and ordinary touch phones share one APK. Touch phones default to 26-key and can switch to T9. |
 | **On-screen keyboard** | A 26-key miss near a seam is remembered. If the typed string cannot form pinyin, the neighbor key is used. T9 decodes `2`–`9` digit strings into pinyin. |
 | **Rime schemas** | Luna Pinyin is bundled. Ice, Frost, and Mint can be downloaded in Settings. If the schema and dictionaries are unchanged, startup skips a full redeploy. |
-| **On-device voice** | The default engine is streaming X-ASR. It can mix Chinese and English and type as you speak. TinyASR, SenseVoice, and Qwen3 are also available. Upstream currently offers on-demand SenseVoice. |
+| **On-device voice** | The default engine is streaming X-ASR. It recognizes Chinese and English only, and types as you speak. TinyASR, SenseVoice, and Qwen3 are also available; SenseVoice and Qwen3 include Japanese. |
 | **TinyASR live streaming** | With TinyASR selected, partial results stream into the text field for the current language pack. Auto-detect starts in the system language. If another language is heard, the matching model re-recognizes what was already said. Pause corrections replace only the changed words. |
 | **No key leak while loading** | Until pinyin is ready, the on-screen keyboard stays locked and the top bar shows 「拼音加载中」. Keys do not leak as English letters during Rime deploy. |
 
@@ -151,7 +151,7 @@ Ice, Frost, Mint, and Luna share the Rime engine. The three downloadable packs c
 
 Do not install the separate Rime plugin APK. It shares the same data directory as the built-in engine.
 
-Cantonese, Zhuyin, Japanese, Korean, and similar languages need a plugin from **Settings → System → Plugins**, then enable them under Input methods. English is in the main APK. Vietnamese, Thai, and Sinhala use their plugins. Custom table dictionaries can be imported in the app.
+Japanese is bundled. Add **日语** under **Settings → Typing → Input methods**, type romaji on the 26-key or hardware keyboard, press Space to convert, and Enter to commit. Cantonese, Zhuyin, Korean, and similar languages need a plugin from **Settings → System → Plugins**, then enable them under Input methods. English is in the main APK. Vietnamese, Thai, and Sinhala use their plugins. Custom table dictionaries can be imported in the app. Do not install the Anthy plugin.
 
 ---
 
@@ -161,10 +161,10 @@ Speech recognition runs on the device. The first use downloads the selected mode
 
 | Engine | Size | Notes |
 | --- | --- | --- |
-| Streaming X-ASR (default) | About 128 MB | Chinese and English can mix in one sentence. The preview moves forward as you speak. |
-| TinyASR | About 36 MB per pack | Download the pack for the selected language. TinyASR streams partials itself and does not need streaming X-ASR. |
-| SenseVoice-Small | About 230 MB | Chinese, English, Japanese, Korean, Cantonese. After the streaming preview, it corrects the whole utterance at the end. |
-| Qwen3-ASR 0.6B | About 940 MB | More accurate, more languages. After the streaming preview, it corrects the whole utterance at the end. |
+| Streaming X-ASR (default) | About 128 MB | Chinese and English only. The preview moves forward as you speak. |
+| TinyASR | About 36 MB per pack | Download the pack for the selected language, including Japanese. TinyASR streams partials itself. |
+| SenseVoice-Small | About 230 MB | Chinese, English, Japanese, Korean, and Cantonese. Corrects the utterance at the end. |
+| Qwen3-ASR 0.6B | About 940 MB | 30 languages, including Japanese. Corrects the utterance at the end. |
 
 **TinyASR live streaming.** With TinyASR selected, the preview in the text field follows speech. TinyASR recognizes one language at a time. The default language is auto-detect: it starts streaming in the system language. If another language is heard, it switches to that model and re-recognizes what was already said. If the utterance is too short or unclear, it stays on the system language. You can also pick a language, including Simplified Chinese, Traditional Chinese, Cantonese, English, Japanese, Korean, French, and German. Changing language downloads that pack. TinyASR also needs about 2 MB of silence detection. Auto-detect downloads about 4 MB more for language identification. After a pause, if earlier words change, only the changed words are replaced.
 
@@ -207,7 +207,7 @@ The repo also has a Nix shell in `flake.nix`. Under Nix you can run `./gradlew` 
 ```text
 app/        IME app: UI, keyboards, candidates, voice, Rime packs, updates
 lib/        Fcitx5, libime, and Chinese addon engines
-plugin/     Optional language plugins (Zhuyin, Jyutping, Japanese, Korean, ...) and clipboard filter
+plugin/     Optional language plugins (Zhuyin, Jyutping, Korean, ...) and clipboard filter
 docs/       User manual, changelog, app icon
 ```
 
