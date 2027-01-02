@@ -592,7 +592,7 @@
     <string name="edit_theme">编辑主题</string>
     <string name="show_voice_input_button">显示语音输入按钮</string>
     <string name="local_voice_input">本地语音输入</string>
-    <string name="local_voice_input_summary">在工具栏显示麦克风。物理快捷键默认 Sym+R（黑莓为右 Shift+R）点一下开始/再点结束，停说后会自动转写。识别引擎在本页选择；三个模型在「模型管理」里各自点按下载。</string>
+    <string name="local_voice_input_summary">在工具栏显示麦克风。物理快捷键默认 Sym+R（黑莓为右 Shift+R）点一下开始/再点结束，停说后会自动转写。识别引擎在本页选择；各模型在「模型管理」里各自点按下载。</string>
     <string name="auto_show_keyboard">微信自动获取输入焦点</string>
     <string name="auto_show_keyboard_summary">进入微信聊天页自动激活输入法，物理键盘可直接打字（不弹出虚拟键盘，实验性）</string>
     <string name="voice_auto_stop">静音自动结束录音</string>
@@ -606,12 +606,12 @@
     <string name="voice_language_ko">韩语</string>
     <string name="voice_language_yue">粤语</string>
     <string name="voice_asr_kind">识别引擎</string>
-    <string name="voice_asr_kind_streaming">流式 X-ASR（约 128 MB，默认；中英文可以混着说）</string>
+    <string name="voice_asr_kind_streaming">流式 X-ASR（默认，约 128 MB；仅中英文，边说边出字）</string>
     <string name="voice_asr_kind_streaming_short">流式 X-ASR</string>
     <string name="voice_asr_kind_tinyasr_short">TinyASR</string>
     <string name="voice_asr_kind_sensevoice_short">SenseVoice</string>
     <string name="voice_asr_kind_qwen3_short">Qwen3-ASR</string>
-    <string name="voice_asr_kind_tinyasr">TinyASR（约 36 MB；按所选语言边说边出字）</string>
+    <string name="voice_asr_kind_tinyasr">TinyASR（约 36 MB；按语言下载，含日语，边说边出字）</string>
     <string name="voice_tinyasr_language">TinyASR 语言</string>
     <string name="voice_tinyasr_lang_auto">自动检测</string>
     <string name="voice_tinyasr_lang_zh_hans">简体中文</string>
@@ -692,8 +692,8 @@
     <string name="voice_tinyasr_lang_ku_kmr">库尔德语（库尔曼吉）</string>
     <string name="voice_tinyasr_lang_ku_ckb">库尔德语（索拉尼）</string>
     <string name="voice_tinyasr_lang_am">阿姆哈拉语</string>
-    <string name="voice_asr_kind_sensevoice">SenseVoice-Small（约 230 MB；结束时再校正一遍）</string>
-    <string name="voice_asr_kind_qwen3">Qwen3-ASR 0.6B（约 940 MB，更准；结束时再校正一遍）</string>
+    <string name="voice_asr_kind_sensevoice">SenseVoice（约 230 MB；中英日韩粤，说完后校正）</string>
+    <string name="voice_asr_kind_qwen3">Qwen3-ASR（约 940 MB；含日语等 30 种语言，说完后校正）</string>
     <string name="voice_input">语音输入</string>
     <string name="pinyin_loading">拼音加载中</string>
     <string name="voice_input_listening">正在聆听…</string>

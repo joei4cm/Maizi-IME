@@ -596,7 +596,7 @@
     <string name="edit_theme">Edit Theme</string>
     <string name="show_voice_input_button">Show voice input button</string>
     <string name="local_voice_input">Local voice input</string>
-    <string name="local_voice_input_summary">Toolbar mic button. Hardware shortcut is tap to start/stop, default Sym+R (BlackBerry: Right Shift+R); silence ends the session automatically. Choose the recognition engine on this page. Download each of the three models from Model management.</string>
+    <string name="local_voice_input_summary">Toolbar mic button. Hardware shortcut is tap to start/stop, default Sym+R (BlackBerry: Right Shift+R); silence ends the session automatically. Choose the recognition engine on this page. Download each model from Model management.</string>
     <string name="auto_show_keyboard">Auto-activate typing in WeChat</string>
     <string name="auto_show_keyboard_summary">When entering a WeChat chat, activate the IME so the hardware keyboard can type immediately (without popping up the on-screen keyboard; experimental)</string>
     <string name="voice_auto_stop">Auto-stop after silence</string>
@@ -610,12 +610,12 @@
     <string name="voice_language_ko">Korean</string>
     <string name="voice_language_yue">Cantonese</string>
     <string name="voice_asr_kind">Recognition engine</string>
-    <string name="voice_asr_kind_streaming">Streaming X-ASR (~128 MB, default; Chinese and English in one sentence)</string>
+    <string name="voice_asr_kind_streaming">Streaming X-ASR (default, ~128 MB; Chinese and English only, live preview)</string>
     <string name="voice_asr_kind_streaming_short">Streaming X-ASR</string>
     <string name="voice_asr_kind_tinyasr_short">TinyASR</string>
     <string name="voice_asr_kind_sensevoice_short">SenseVoice</string>
     <string name="voice_asr_kind_qwen3_short">Qwen3-ASR</string>
-    <string name="voice_asr_kind_tinyasr">TinyASR (~36 MB; live preview in the selected language)</string>
+    <string name="voice_asr_kind_tinyasr">TinyASR (~36 MB; one language pack, including Japanese, live preview)</string>
     <string name="voice_tinyasr_language">TinyASR language</string>
     <string name="voice_tinyasr_lang_auto">Detect language</string>
     <string name="voice_tinyasr_lang_zh_hans">Chinese (Simplified)</string>
@@ -696,8 +696,8 @@
     <string name="voice_tinyasr_lang_ku_kmr">Kurdish (Kurmanji)</string>
     <string name="voice_tinyasr_lang_ku_ckb">Kurdish (Sorani)</string>
     <string name="voice_tinyasr_lang_am">Amharic</string>
-    <string name="voice_asr_kind_sensevoice">SenseVoice-Small (~230 MB; corrects the streaming result at the end)</string>
-    <string name="voice_asr_kind_qwen3">Qwen3-ASR 0.6B (~940 MB, more accurate; corrects the streaming result at the end)</string>
+    <string name="voice_asr_kind_sensevoice">SenseVoice (~230 MB; Chinese, English, Japanese, Korean, Cantonese; corrects at the end)</string>
+    <string name="voice_asr_kind_qwen3">Qwen3-ASR (~940 MB; 30 languages including Japanese; corrects at the end)</string>
     <string name="voice_input">Voice input</string>
     <string name="pinyin_loading">Loading pinyin…</string>
     <string name="voice_input_listening">Listening…</string>
