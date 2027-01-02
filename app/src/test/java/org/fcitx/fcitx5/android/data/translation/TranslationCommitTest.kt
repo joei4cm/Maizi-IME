@@ -5,6 +5,7 @@
 
 package org.fcitx.fcitx5.android.data.translation
 
+import org.fcitx.fcitx5.android.input.keyboard.JapaneseIme
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -28,6 +29,25 @@ class TranslationCommitTest {
     @After
     fun tearDown() {
         TranslationGloss.clearForTest()
+        JapaneseIme.mark("")
+    }
+
+    @Test
+    fun localItemsJapaneseShowsChineseAndEnglish() {
+        JapaneseIme.mark("anthy")
+        TranslationGloss.replaceForTest(
+            forward = emptyMap(),
+            reverse = emptyMap(),
+            japanese = mapOf("私" to TranslationGloss.JaSense("我", "I; me")),
+        )
+        val items = TranslationCommit.localItems("私", enabled = true)
+        assertEquals(
+            listOf(
+                TranslationCommit.Item("中 我", "我"),
+                TranslationCommit.Item("英 I", "I"),
+            ),
+            items,
+        )
     }
 
     @Test

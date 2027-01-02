@@ -133,6 +133,33 @@ class CommonKeyActionListener :
     }
 
     // there should be a new fcitx API for this
+    private suspend fun FcitxAPI.sendJapaneseAwareText(text: String, states: UInt, code: Int) {
+        val japanese = JapaneseIme.isJapanese(inputMethodEntryCached.uniqueName)
+        val outgoing = if (japanese && text.length == 1 && text[0].isLetter() && text[0].code < 128) {
+            JapaneseRomajiCorrector.correctLetter(text[0]).toString()
+        } else {
+            if (japanese) JapaneseRomajiCorrector.onBreak()
+            text
+        }
+        JapaneseIme.run { sendComposingKey(outgoing, states, code) }
+    }
+
+    private suspend fun FcitxAPI.sendStroke(stroke: JapaneseFlick.Stroke) {
+        repeat(stroke.backspaces) {
+            JapaneseIme.run {
+                sendComposingKey(
+                    org.fcitx.fcitx5.android.core.KeySym(
+                        org.fcitx.fcitx5.android.core.FcitxKeyMapping.FcitxKey_BackSpace
+                    ),
+                    org.fcitx.fcitx5.android.core.KeyStates.Virtual,
+                )
+            }
+        }
+        for (ch in stroke.romaji) {
+            JapaneseIme.run { sendComposingKey(ch.toString()) }
+        }
+    }
+
     private suspend fun FcitxAPI.commitAndReset() {
         if (inputMethodEntryCached.languageCode.startsWith("zh")) {
             // Chinese: select 1st candidate, except prediction candidates
@@ -175,7 +202,7 @@ class CommonKeyActionListener :
                     } else {
                         service.postFcitxJob {
                             if (!handleLocalCandidateShortcut(action)) {
-                                sendKey(action.act, action.states.states, action.code)
+                                sendJapaneseAwareText(action.act, action.states.states, action.code)
                             }
                         }
                     }
@@ -192,8 +219,16 @@ class CommonKeyActionListener :
                             if (isBackspace && T9Session.onBackspace(this)) {
                                 return@postFcitxJob
                             }
+                            if (isBackspace) {
+                                JapaneseFlick.onBackspace()
+                                JapaneseRomajiCorrector.onBackspace()
+                            } else {
+                                JapaneseRomajiCorrector.onBreak()
+                            }
                             if (!handleLocalCandidateShortcut(action)) {
-                                sendKey(action.sym, action.states)
+                                JapaneseIme.run {
+                                    sendComposingKey(action.sym, action.states)
+                                }
                             }
                         }
                     }
@@ -282,6 +317,20 @@ class CommonKeyActionListener :
                     }
                 }
                 is PanelCycleAction -> onPanelCycle?.invoke()
+                is KeyAction.JapaneseKanaAction -> {
+                    service.postFcitxJob {
+                        val stroke = JapaneseFlick.typeKana(action.kana)
+                        JapaneseRomajiCorrector.onBreak()
+                        sendStroke(stroke)
+                    }
+                }
+                is KeyAction.JapaneseModifierAction -> {
+                    service.postFcitxJob {
+                        val stroke = JapaneseFlick.modify(action.kind) ?: return@postFcitxJob
+                        JapaneseRomajiCorrector.onBreak()
+                        sendStroke(stroke)
+                    }
+                }
                 is KeyAction.T9DigitAction -> {
                     service.postFcitxJob {
                         val zh = inputMethodEntryCached.languageCode.startsWith("zh")

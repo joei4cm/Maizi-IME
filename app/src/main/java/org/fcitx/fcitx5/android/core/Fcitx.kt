@@ -533,6 +533,9 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
                 this@Fcitx.syncAndroidKeyboardPrefs()
                 this@Fcitx.syncPinyinSpellPrefs()
                 this@Fcitx.syncPinyinFuzzyPrefs()
+                org.fcitx.fcitx5.android.input.keyboard.JapaneseIme.run {
+                    this@Fcitx.enablePrediction()
+                }
                 // 启动恢复：下载失败会静默重试；已就绪则按指纹决定是否 Deploy，不抢当前 IM
                 this@Fcitx.applyPinyinEngine(
                     AppPrefs.getInstance().hardwareKeyboard.pinyinEngine.getValue(),

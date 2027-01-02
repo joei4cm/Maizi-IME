@@ -362,6 +362,44 @@ abstract class BaseKeyboard(
                     }
                 }
             }
+            if (def is FlickKey) {
+                swipeEnabled = true
+                swipeThresholdX = inputSwipeThreshold
+                swipeThresholdY = inputSwipeThreshold
+                var downX = 0f
+                var downY = 0f
+                val flickThreshold = inputSwipeThreshold
+                val oldOnGestureListener = onGestureListener ?: OnGestureListener.Empty
+                onGestureListener = OnGestureListener { _, event ->
+                    when (event.type) {
+                        GestureType.Down -> {
+                            downX = event.x
+                            downY = event.y
+                            oldOnGestureListener.onGesture(this, event)
+                        }
+                        GestureType.Up -> {
+                            val direction = JapaneseFlick.direction(
+                                event.x - downX,
+                                event.y - downY,
+                                flickThreshold,
+                            )
+                            if (direction == JapaneseFlick.Direction.Tap) {
+                                oldOnGestureListener.onGesture(this, event)
+                            } else {
+                                val kana = def.spec.kana(direction)
+                                val action = if (def.modifier) {
+                                    KeyAction.JapaneseModifierAction(modifierFor(direction))
+                                } else {
+                                    KeyAction.JapaneseKanaAction(kana)
+                                }
+                                onAction(action)
+                                true
+                            }
+                        }
+                        else -> oldOnGestureListener.onGesture(this, event)
+                    }
+                }
+            }
             // Titan Elite–style fly-text on soft letter/T9 keys: check before swipe-symbol so an
             // up-swipe with candidates picks a word instead of inserting punctuation.
             if (supportsSoftFlyText(def)) {
@@ -382,6 +420,14 @@ abstract class BaseKeyboard(
         is AlphabetKey, is AlphabetDigitKey, is T9Key, is SymbolKey, is CommaKey, is NumPadKey -> true
         else -> false
     }
+
+    private fun modifierFor(direction: JapaneseFlick.Direction): JapaneseFlick.Modifier =
+        when (direction) {
+            JapaneseFlick.Direction.Left -> JapaneseFlick.Modifier.Small
+            JapaneseFlick.Direction.Up -> JapaneseFlick.Modifier.Dakuten
+            JapaneseFlick.Direction.Right -> JapaneseFlick.Modifier.Handakuten
+            JapaneseFlick.Direction.Tap, JapaneseFlick.Direction.Down -> JapaneseFlick.Modifier.Cycle
+        }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         refreshWindowBounds()

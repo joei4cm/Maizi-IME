@@ -9,6 +9,7 @@ import org.fcitx.fcitx5.android.core.CandidateWord
 import org.fcitx.fcitx5.android.data.pinyin.PinyinLookup
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.translation.TranslationGloss
+import org.fcitx.fcitx5.android.input.keyboard.JapaneseIme
 
 /**
  * 候选旁提示，规则固定，避免「有的拼音有的英文」乱跳：
@@ -26,6 +27,15 @@ fun CandidateWord.displayComment(): String {
     }
 
     TranslationGloss.ensureLoaded()
+    if (JapaneseIme.active) {
+        val sense = TranslationGloss.japaneseSense(text)
+        if (sense != null) {
+            return buildList {
+                add("中 ${sense.zh}")
+                sense.en?.takeIf { it.isNotBlank() }?.let { add("英 ${firstSense(it)}") }
+            }.joinToString(" · ")
+        }
+    }
     if (latin) {
         return TranslationGloss.sourceOfEnglish(text).orEmpty()
     }
@@ -37,3 +47,6 @@ fun CandidateWord.displayComment(): String {
     }
     return parts.joinToString(" · ")
 }
+
+private fun firstSense(raw: String): String =
+    raw.split(';', ',', '；', '，').map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: raw

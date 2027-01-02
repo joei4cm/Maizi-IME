@@ -19,11 +19,21 @@ enum class VirtualLayout(override val stringRes: Int) : ManagedPreferenceEnum {
 
     companion object {
         fun fromKeyboardName(name: String): VirtualLayout {
-            return if (name == NineKeyKeyboard.Name) NineKey else Qwerty
+            return if (name == NineKeyKeyboard.Name || name == JapaneseFlickKeyboard.Name) {
+                NineKey
+            } else {
+                Qwerty
+            }
         }
 
         fun isTextLayout(name: String): Boolean {
-            return name == TextKeyboard.Name || name == NineKeyKeyboard.Name
+            return name == TextKeyboard.Name ||
+                name == NineKeyKeyboard.Name ||
+                name == JapaneseFlickKeyboard.Name
+        }
+
+        fun isKeypadLayout(name: String): Boolean {
+            return name == NineKeyKeyboard.Name || name == JapaneseFlickKeyboard.Name
         }
     }
 }

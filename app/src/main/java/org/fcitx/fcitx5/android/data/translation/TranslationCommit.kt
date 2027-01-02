@@ -5,6 +5,7 @@
 package org.fcitx.fcitx5.android.data.translation
 
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.input.keyboard.JapaneseIme
 
 /**
  * 翻译结果可上屏条目：本地释义芯片 + 联网整句结果。
@@ -31,6 +32,17 @@ object TranslationCommit {
         val src = source.trim()
         if (src.isEmpty()) return emptyList()
         TranslationGloss.ensureLoaded()
+        if (JapaneseIme.active) {
+            val sense = TranslationGloss.japaneseSense(src) ?: return emptyList()
+            val out = ArrayList<Item>(2)
+            if (sense.zh != src) {
+                out += Item("${OnlineTranslator.Lang.Zh.label} ${sense.zh}", sense.zh)
+            }
+            firstSense(sense.en)?.takeIf { !it.equals(src, ignoreCase = true) }?.let {
+                out += Item("${OnlineTranslator.Lang.En.label} $it", it)
+            }
+            return out
+        }
         val latin = src.isNotEmpty() && src.all { it.isLetter() && it.code < 128 }
         if (latin) {
             val zh = TranslationGloss.sourceOfEnglish(src) ?: return emptyList()
