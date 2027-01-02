@@ -1190,7 +1190,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     suspend fun spaceSelectsCandidate(api: FcitxAPI): Boolean {
         val composing = touchProbeActive ||
             api.clientPreeditCached.isNotEmpty() || api.inputPanelCached.preedit.isNotEmpty()
-        val pickKey = !EnglishInputMode.spaceCommitsTypedLetters(api.inputMethodEntryCached.uniqueName)
+        val pickKey = SpaceCandidatePick.picksFirstCandidate(
+            api.inputMethodEntryCached.uniqueName,
+            EnglishInputMode.spaceCommitsTypedLetters(api.inputMethodEntryCached.uniqueName),
+        )
         when (SpaceCandidatePick.decide(pickKey, composing)) {
             SpaceCandidatePick.Action.SelectCandidate -> return true
             SpaceCandidatePick.Action.PassThrough -> {}

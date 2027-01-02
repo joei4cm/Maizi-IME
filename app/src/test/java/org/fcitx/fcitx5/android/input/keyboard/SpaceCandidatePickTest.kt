@@ -25,4 +25,20 @@ class SpaceCandidatePickTest {
     fun englishWordHintKeepsTypedLetters() {
         assertEquals(Action.PassThrough, SpaceCandidatePick.decide(spaceIsPickKey = false, composing = true))
     }
+
+    @Test
+    fun japaneseSpaceGoesToAnthy() {
+        assertEquals(
+            false,
+            SpaceCandidatePick.picksFirstCandidate("anthy", englishCommitsLetters = false),
+        )
+        assertEquals(
+            true,
+            SpaceCandidatePick.picksFirstCandidate("pinyin", englishCommitsLetters = false),
+        )
+        assertEquals(
+            false,
+            SpaceCandidatePick.picksFirstCandidate("keyboard-us", englishCommitsLetters = true),
+        )
+    }
 }

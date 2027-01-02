@@ -151,7 +151,7 @@ Ice, Frost, Mint, and Luna share the Rime engine. The three downloadable packs c
 
 Do not install the separate Rime plugin APK. It shares the same data directory as the built-in engine.
 
-Cantonese, Zhuyin, Japanese, Korean, and similar languages need a plugin from **Settings → System → Plugins**, then enable them under Input methods. English is in the main APK. Vietnamese, Thai, and Sinhala use their plugins. Custom table dictionaries can be imported in the app.
+Japanese is bundled. Add **日语** under **Settings → Typing → Input methods**, type romaji on the 26-key or hardware keyboard, press Space to convert, and Enter to commit. Cantonese, Zhuyin, Korean, and similar languages need a plugin from **Settings → System → Plugins**, then enable them under Input methods. English is in the main APK. Vietnamese, Thai, and Sinhala use their plugins. Custom table dictionaries can be imported in the app. Do not install the Anthy plugin.
 
 ---
 
@@ -207,7 +207,7 @@ The repo also has a Nix shell in `flake.nix`. Under Nix you can run `./gradlew` 
 ```text
 app/        IME app: UI, keyboards, candidates, voice, Rime packs, updates
 lib/        Fcitx5, libime, and Chinese addon engines
-plugin/     Optional language plugins (Zhuyin, Jyutping, Japanese, Korean, ...) and clipboard filter
+plugin/     Optional language plugins (Zhuyin, Jyutping, Korean, ...) and clipboard filter
 docs/       User manual, changelog, app icon
 ```
 

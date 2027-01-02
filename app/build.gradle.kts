@@ -38,7 +38,8 @@ android {
                     "androidfrontend",
                     "androidkeyboard",
                     "androidnotification",
-                    "rime"
+                    "rime",
+                    "anthy"
                 )
             }
         }
@@ -131,6 +132,10 @@ fcitxComponent {
                 text.replace("Name=Rime", "Name=中州韵拼音")
                     .replace("Label=ㄓ", "Label=韵")
             )
+        },
+        "usr/share/fcitx5/inputmethod/anthy.conf" to { file ->
+            val text = file.readText()
+            file.writeText(text.replace("Name=Anthy", "Name=日语"))
         }
     )
 }

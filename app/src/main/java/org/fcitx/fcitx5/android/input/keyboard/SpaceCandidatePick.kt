@@ -12,10 +12,17 @@ package org.fcitx.fcitx5.android.input.keyboard
  * 联想首选顶上去，下一轮联想马上再出来，看起来像一直在自动联想。
  *
  * 英文单词联想组词时，空格原样交给引擎上屏已打字母。这时清掉引擎状态会丢掉这些字母。
+ *
+ * 日语默认是先出假名，空格才变换成汉字，回车上屏。组词中的空格必须交给 Anthy。
  */
 object SpaceCandidatePick {
 
+    const val JAPANESE_IME = "anthy"
+
     enum class Action { SelectCandidate, DismissPrediction, PassThrough }
+
+    fun picksFirstCandidate(uniqueName: String, englishCommitsLetters: Boolean): Boolean =
+        uniqueName != JAPANESE_IME && !englishCommitsLetters
 
     fun decide(spaceIsPickKey: Boolean, composing: Boolean): Action = when {
         !composing -> Action.DismissPrediction

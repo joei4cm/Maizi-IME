@@ -416,7 +416,7 @@
     <string name="candidate_frequency_color">Color by usage</string>
     <string name="candidate_frequency_color_summary">Grade candidates by how often you pick them (soft → peak accent). Never-picked words stay the original color.</string>
     <string name="show_translation_comment">Translation gloss</string>
-    <string name="show_translation_comment_summary">Optional. Append English/Japanese gloss after pinyin (拼音 · en · 日), and show 「英 …」「日 …」chips above candidates — tap a chip to commit that text. Offline compact dictionary. Not a Japanese IME — install Anthy for Japanese typing. Requires Show pinyin on.</string>
+    <string name="show_translation_comment_summary">Optional. Append English/Japanese gloss after pinyin (拼音 · en · 日), and show 「英 …」「日 …」chips above candidates — tap a chip to commit that text. Offline compact dictionary. Not a Japanese IME — add Japanese under Input methods to type Japanese. Requires Show pinyin on.</string>
     <string name="online_sentence_translate">Online sentence translate</string>
     <string name="online_sentence_translate_summary">Optional. Uses the network to translate the current preferred candidate into the languages you pick below, shown as tappable chips you can commit directly. Off by default; needs connectivity. Machine translation aims for high quality but is not guaranteed perfect.</string>
     <string name="online_translate_targets">Translate into</string>

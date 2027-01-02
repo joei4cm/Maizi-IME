@@ -412,7 +412,7 @@
     <string name="candidate_frequency_color">按使用频率着色</string>
     <string name="candidate_frequency_color_summary">按本机选词次数分档着色（浅→深强调色）；从未选过的保持原色。</string>
     <string name="show_translation_comment">翻译释义</string>
-    <string name="show_translation_comment_summary">可选。在拼音后追加英/日释义（拼音 · en · 日），并在候选上方给出「英 …」「日 …」芯片，点一下即可把该译文上屏。内置精简词表，不联网。这不是日语输入法；要打日文请装 Anthy。需先打开「显示拼音」。</string>
+    <string name="show_translation_comment_summary">可选。在拼音后追加英/日释义（拼音 · en · 日），并在候选上方给出「英 …」「日 …」芯片，点一下即可把该译文上屏。内置精简词表，不联网。这不是日语输入法。要打日文，到「输入法」添加「日语」。需先打开「显示拼音」。</string>
     <string name="online_sentence_translate">联网整句翻译</string>
     <string name="online_sentence_translate_summary">可选。把当前首选候选联网译成下方勾选的目标语言，以芯片显示，点选即可直接上屏。默认关，需要网络。优先高质量引擎并做结果校验，仍属机器翻译，无法保证句句完美。</string>
     <string name="online_translate_targets">翻译目标语言</string>
