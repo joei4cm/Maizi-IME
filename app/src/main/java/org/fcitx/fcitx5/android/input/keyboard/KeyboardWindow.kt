@@ -108,6 +108,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             TextKeyboard.Name to TextKeyboard(context, theme),
             NumberKeyboard.Name to NumberKeyboard(context, theme),
             NineKeyKeyboard.Name to NineKeyKeyboard(context, theme),
+            JapaneseFlickKeyboard.Name to JapaneseFlickKeyboard(context, theme),
         )
     }
     private var currentKeyboardName = ""
@@ -139,7 +140,16 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         get() = currentKeyboardName == CustomKeyboard.Name && windowManager.isAttached(this)
 
     fun preferredTextLayout(): String {
-        return AppPrefs.getInstance().keyboard.virtualLayout.getValue().keyboardName
+        val saved = AppPrefs.getInstance().keyboard.virtualLayout.getValue().keyboardName
+        return keypadForCurrentIme(saved)
+    }
+
+    private fun keypadForCurrentIme(layout: String): String {
+        if (layout != NineKeyKeyboard.Name && layout != JapaneseFlickKeyboard.Name) return layout
+        val japanese = runCatching {
+            fcitx.runImmediately { inputMethodEntryCached.uniqueName }
+        }.getOrNull() == JapaneseIme.UNIQUE_NAME
+        return if (japanese) JapaneseFlickKeyboard.Name else NineKeyKeyboard.Name
     }
 
     /** 布局切换通知（InputView 用它刷新键盘窗口高度与触摸区域） */
@@ -223,7 +233,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             keyboardView.apply { add(it, lParams(matchParent, matchParent)) }
             it.onAttach()
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
-            it.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+            val ime = fcitx.runImmediately { inputMethodEntryCached }
+            JapaneseIme.mark(ime.uniqueName)
+            it.onInputMethodUpdate(ime)
             it.setInputLocked(PinyinLoadGate.locked)
         }
     }
@@ -244,7 +256,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     private fun doSwitchLayout(target: String, remember: Boolean) {
-        val dest = if (target == PreferredText) preferredTextLayout() else target
+        val dest = keypadForCurrentIme(if (target == PreferredText) preferredTextLayout() else target)
         // 总开关兜底：关闭后任何入口（Sym 循环 / 状态栏⑩ / 符号键盘⑩ / 恢复上次态）都打不开自定义键盘
         if (dest == CustomKeyboard.Name && !AppPrefs.getInstance().customKeyboard.enabled.getValue()) {
             if (symMode == SymMode.CUSTOM) symMode = SymMode.NONE
@@ -273,6 +285,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 // 避免从九键切到 26 键时残留 digits 劫持退格。
                 if (dest != NineKeyKeyboard.Name) {
                     T9Session.setActive(false)
+                }
+                if (dest != JapaneseFlickKeyboard.Name) {
+                    JapaneseFlick.clear()
                 }
                 if (dest != TextKeyboard.Name) {
                     SoftPinyinPrefix.setActive(false)
@@ -324,8 +339,17 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         if (lastImeUniqueName != ime.uniqueName) {
             lastImeUniqueName = ime.uniqueName
             T9Session.clear()
+            JapaneseFlick.clear()
+            JapaneseRomajiCorrector.clear()
         }
+        JapaneseIme.mark(ime.uniqueName)
         SoftPinyinPrefix.onImeUpdate(ime.uniqueName)
+        if (VirtualLayout.isKeypadLayout(currentKeyboardName)) {
+            val want = keypadForCurrentIme(NineKeyKeyboard.Name)
+            if (want != currentKeyboardName) {
+                switchLayoutSync(want, remember = false)
+            }
+        }
         currentKeyboard?.onInputMethodUpdate(ime)
         service.lifecycleScope.launch { refreshLoadLock() }
     }
@@ -333,7 +357,11 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
         T9Session.onPreeditEmpty(empty)
         SoftPinyinPrefix.onPreeditEmpty(empty)
-        if (empty) SoftTouchLattice.clear()
+        if (empty) {
+            SoftTouchLattice.clear()
+            JapaneseFlick.clear()
+            JapaneseRomajiCorrector.clear()
+        }
     }
 
     override fun onInputPanelUpdate(data: FcitxEvent.InputPanelEvent.Data) {

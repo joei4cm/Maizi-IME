@@ -151,7 +151,7 @@ Ice, Frost, Mint, and Luna share the Rime engine. The three downloadable packs c
 
 Do not install the separate Rime plugin APK. It shares the same data directory as the built-in engine.
 
-Japanese is bundled. Add **日语** under **Settings → Typing → Input methods**, type romaji on the 26-key or hardware keyboard, press Space to convert, and Enter to commit. Cantonese, Zhuyin, Korean, and similar languages need a plugin from **Settings → System → Plugins**, then enable them under Input methods. English is in the main APK. Vietnamese, Thai, and Sinhala use their plugins. Custom table dictionaries can be imported in the app. Do not install the Anthy plugin.
+Japanese is bundled. Add **日语** under **Settings → Typing → Input methods**. The 26-key and hardware keyboards take romaji. When the saved touch layout is the nine-key pad, Japanese uses a kana flick keyboard: tap for the first kana in a row, and flick left, up, right, or down for the rest. Typing only the start of a word still shows predictions. A romaji slip is corrected when exactly one neighboring key makes the spelling possible. Space converts, and Enter commits. With translation gloss on, Japanese candidates show Chinese and English meanings. Cantonese, Zhuyin, Korean, and similar languages need a plugin from **Settings → System → Plugins**, then enable them under Input methods. English is in the main APK. Vietnamese, Thai, and Sinhala use their plugins. Custom table dictionaries can be imported in the app. Do not install the Anthy plugin.
 
 ---
 

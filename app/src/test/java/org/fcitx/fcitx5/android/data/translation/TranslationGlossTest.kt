@@ -25,6 +25,10 @@ class TranslationGlossTest {
                 "hello" to "你好",
                 "japan" to "日本",
             ),
+            japanese = mapOf(
+                "私" to TranslationGloss.JaSense("我", "I"),
+                "わたし" to TranslationGloss.JaSense("我", "I"),
+            ),
         )
     }
 
@@ -56,6 +60,14 @@ class TranslationGlossTest {
         assertEquals("hello; hi", TranslationGloss.glossOf("你好呀")?.let {
             TranslationGloss.entryOf("你好呀")!!.en
         })
+    }
+
+    @Test
+    fun japaneseSenseLooksUpChineseAndEnglish() {
+        val sense = TranslationGloss.japaneseSense("私")!!
+        assertEquals("我", sense.zh)
+        assertEquals("I", sense.en)
+        assertEquals("我", TranslationGloss.japaneseSense("ワタシ")!!.zh)
     }
 
     @Test

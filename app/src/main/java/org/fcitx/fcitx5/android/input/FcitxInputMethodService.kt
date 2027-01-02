@@ -426,6 +426,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 handleDeleteSurrounding(before, after)
             }
             is FcitxEvent.IMChangeEvent -> {
+                org.fcitx.fcitx5.android.input.keyboard.JapaneseIme.mark(event.data.uniqueName)
                 clearVoicePredictions()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     val im = event.data.uniqueName

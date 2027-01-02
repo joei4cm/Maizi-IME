@@ -36,6 +36,12 @@ sealed class KeyAction {
     /** 9 键 2–9：中文智能拼音 / 英文多击。 */
     data class T9DigitAction(val digit: Char) : KeyAction()
 
+    /** 日语滑动键盘上的假名或标点。 */
+    data class JapaneseKanaAction(val kana: String) : KeyAction()
+
+    /** 日语滑动键盘的小字、浊音、半浊音。 */
+    data class JapaneseModifierAction(val kind: JapaneseFlick.Modifier) : KeyAction()
+
     data class MoveSelectionAction(val start: Int = 0, val end: Int = 0) : KeyAction()
 
     data class DeleteSelectionAction(val totalCnt: Int = 0) : KeyAction()

@@ -337,6 +337,29 @@ class TextPickerSwitchKey(
     )
 )
 
+class FlickKey(
+    val spec: JapaneseFlick.Key,
+    val modifier: Boolean = false,
+) : KeyDef(
+    Appearance.AltText(
+        displayText = spec.tap,
+        altText = spec.hint(),
+        textSize = 22f,
+        textStyle = Typeface.BOLD,
+        percentWidth = 0.333f,
+    ),
+    setOf(
+        Behavior.Press(
+            if (modifier) KeyAction.JapaneseModifierAction(JapaneseFlick.Modifier.Cycle)
+            else KeyAction.JapaneseKanaAction(spec.tap)
+        )
+    ),
+    arrayOf(
+        Popup.Preview(spec.tap),
+        Popup.Keyboard.Explicit(spec.popup()),
+    )
+)
+
 class T9Key(
     digit: Char,
     letters: String,

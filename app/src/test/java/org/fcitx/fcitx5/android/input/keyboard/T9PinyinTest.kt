@@ -130,6 +130,8 @@ class T9PinyinTest {
         assertEquals(NineKeyKeyboard.Name, VirtualLayout.NineKey.keyboardName)
         assertTrue(VirtualLayout.isTextLayout(TextKeyboard.Name))
         assertTrue(VirtualLayout.isTextLayout(NineKeyKeyboard.Name))
+        assertTrue(VirtualLayout.isTextLayout(JapaneseFlickKeyboard.Name))
+        assertEquals(VirtualLayout.NineKey, VirtualLayout.fromKeyboardName(JapaneseFlickKeyboard.Name))
         assertFalse(VirtualLayout.isTextLayout("Other"))
     }
 }
