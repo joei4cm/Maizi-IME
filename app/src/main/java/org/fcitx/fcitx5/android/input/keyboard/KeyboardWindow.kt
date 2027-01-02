@@ -343,6 +343,11 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             JapaneseRomajiCorrector.clear()
         }
         JapaneseIme.mark(ime.uniqueName)
+        if (JapaneseIme.active) {
+            service.postFcitxJob {
+                JapaneseIme.run { enablePrediction() }
+            }
+        }
         SoftPinyinPrefix.onImeUpdate(ime.uniqueName)
         if (VirtualLayout.isKeypadLayout(currentKeyboardName)) {
             val want = keypadForCurrentIme(NineKeyKeyboard.Name)
